@@ -4,37 +4,63 @@
 --track2:振動,0,100,60,1
 --track3:鋭さ,0.5,4,1.3,0.1
 --check0:左右反転,0
--- 素材より大きいレイヤー番号に置いたフレームバッファ用。
-local p = 0.5
-if obj.totaltime > 0 then p = math.min(1, math.max(0, obj.time / obj.totaltime)) end
-local t = math.abs(2*p-1)
-local hit = math.min(1, (1-t)/0.92) ^ obj.track3
-if hit <= 0 or (obj.track0 == 0 and obj.track1 == 0 and obj.track2 == 0) then return end
-local dir = p < 0.5 and -1 or 1
-if obj.check0 == true or obj.check0 == 1 then dir = -dir end
-
--- 中央を挟んで逆向きに振り、回転させた範囲を元画像から切り出す。
-local w, h = obj.getpixel()
-local hw, hh = w/2, h/2
-local shake = hit * obj.track2 / 100
-local dx = dir * w * 0.085 * shake * math.cos(7 * math.pi * t)
-local dy = h * 0.065 * shake * math.sin(9 * math.pi * t + 0.6)
-local r = math.rad(dir * obj.track1 * hit * math.cos(3 * math.pi * t))
-local c, s = math.cos(r), math.sin(r)
-local a, b = hw + math.abs(dx), hh + math.abs(dy)
-local zoom = math.max(1 + hit * obj.track0 / 100,
-    (math.abs(c)*a + math.abs(s)*b)/hw, (math.abs(s)*a + math.abs(c)*b)/hh)
-local function uv(x,y)
-    x, y = x-dx, y-dy
-    return hw + (c*x+s*y)/zoom, hh + (c*y-s*x)/zoom
-end
-local u0,v0 = uv(-hw,-hh)
-local u1,v1 = uv( hw,-hh)
-local u2,v2 = uv( hw, hh)
-local u3,v3 = uv(-hw, hh)
-obj.setoption("drawtarget","tempbuffer",w,h)
-obj.drawpoly(-hw,-hh,0, hw,-hh,0, hw,hh,0, -hw,hh,0,
-             u0,v0,u1,v1,u2,v2,u3,v3,1)
-obj.load("tempbuffer")
-local blur = math.min(40, 0.3 * obj.track0) * hit * hit
+-- フレームバッファ用。回転ブラーと同じ位置で最大にする。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+local e = t*t*(3-2*t)
+if e <= 0 then return end
+local dir = before and 1 or -1
+if obj.check0 then dir = -dir end
+local d = before and (cut-1-k) or (k-cut)
+local hit = e^obj.track3
+local extra = obj.track0/100*hit
+local angle = dir*obj.track1*hit
+local shake = obj.track2/100*hit
+local blur = math.min(40,0.3*obj.track0)*hit
+-- 切り替え直前と直後で向きを反転し、振動はカットから離れるほど弱める。
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local x = dir*w*0.085*shake*math.cos(2.40*d)
+local y = h*0.065*shake*math.sin(1.73*d+0.6)
+local r = math.abs(angle)*math.pi/180
+local c,s = math.cos(r),math.sin(r)
+local a,b = w+2*math.abs(x),h+2*math.abs(y)
+-- 回転・平行移動後も四隅を覆う。標準描画に拡大率・回転・位置を渡す。
+local cover = math.max((c*a+s*b)/w,(s*a+c*b)/h)
+obj.zoom = obj.zoom*math.max(1+extra,cover)
+obj.rz = obj.rz+angle
+obj.ox = obj.ox+x
+obj.oy = obj.oy+y
 if blur >= 0.1 then obj.effect("放射ブラー","範囲",blur,"X",0,"Y",0,"サイズ固定",1) end
+
+@ロック強打
+--track0:回転角,0,45,16,0.1
+--track1:追加拡大,0,80,42,1
+--track2:放射ブラー,0,100,40,1
+--track3:発光,0,100,12,1
+--check0:回転反転,0
+-- 前後のカット境界を中央に置く。時間はフレーム単位に丸める。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+local e = t*t*(3-2*t)
+if e <= 0 then return end
+local dir = before and 1 or -1
+if obj.check0 then dir = -dir end
+local angle = obj.track0*e*dir
+local r = math.abs(angle)*math.pi/180
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+-- 回転後も画面四隅が画像内になるための拡大率。
+local cover = math.max(math.cos(r)+h/w*math.sin(r),math.cos(r)+w/h*math.sin(r))
+obj.zoom = obj.zoom*math.max(1,cover)*(1+obj.track1/100*e)
+obj.rz = obj.rz+angle
+if obj.track2*e >= 0.1 then obj.effect("放射ブラー","範囲",obj.track2*e,"X",0,"Y",0,"サイズ固定",1) end
+if obj.track3*e*e >= 0.1 then obj.effect("単色化","強さ",obj.track3*e*e,"輝度を保持する",0,"color","ffffff") end

@@ -3,32 +3,32 @@
 --track2:回転,-30,30,12,1
 --track3:振動,0,100,60,1
 --check0:退出側,0
--- 動画に適用。長さはフレーム数。0ならオブジェクト全体を使う。
-local exit = obj.check0 == true or obj.check0 == 1
-local duration = obj.totaltime
-if obj.track0 > 0 then
-    duration = math.min(duration, obj.track0 / obj.framerate)
-end
-local elapsed = exit and (obj.totaltime - obj.time) or obj.time
-local t = 0
-if duration > 0 then t = math.min(1, math.max(0, elapsed / duration)) end
-local power = (1 - t) * obj.track1 / 100
-if power <= 0 then return end
-
--- 切り替えの前後で回転と横揺れの向きを反転する。
-local w, h = obj.getpixel()
-local dir = exit and -1 or 1
-local shake = power * obj.track3 / 100
-local x = dir * w * 0.085 * shake * math.cos(7 * math.pi * t)
-local y = h * 0.065 * shake * math.sin(9 * math.pi * t + 0.6)
-local angle = dir * obj.track2 * power * math.cos(3 * math.pi * t)
-local c = math.abs(math.cos(math.rad(angle)))
-local s = math.abs(math.sin(math.rad(angle)))
-local a, b = w + 2 * math.abs(x), h + 2 * math.abs(y)
-local zoom = math.max(1 + 0.85 * power, (c*a+s*b)/w, (s*a+c*b)/h)
-
--- 画像そのものを変形し、後続の標準描画に渡す。
-obj.setoption("drawtarget","tempbuffer",w,h)
-obj.draw(x,y,0,zoom,1,0,0,angle)
-obj.load("tempbuffer")
-obj.effect("放射ブラー","範囲",24 * power * power,"X",0,"Y",0,"サイズ固定",1)
+-- 退出側は終端から、登場側は先頭からのフレーム数を使う。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 1 or obj.track1 <= 0 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local d = obj.check0 and (n-1-k) or k
+local dir = obj.check0 and 1 or -1
+local length = math.max(1,n-1)
+if obj.track0 > 0 then length = math.min(length,obj.track0) end
+if d >= length then return end
+local t = 1-d/length
+local hit = t*t*(3-2*t)*obj.track1/100
+local extra = 0.85*hit
+local angle = dir*obj.track2*hit
+local shake = obj.track3/100*hit
+local blur = 24*hit
+-- 切り替え直前と直後で向きを反転し、振動はカットから離れるほど弱める。
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local x = dir*w*0.085*shake*math.cos(2.40*d)
+local y = h*0.065*shake*math.sin(1.73*d+0.6)
+local r = math.abs(angle)*math.pi/180
+local c,s = math.cos(r),math.sin(r)
+local a,b = w+2*math.abs(x),h+2*math.abs(y)
+-- 回転・平行移動後も四隅を覆う。標準描画に拡大率・回転・位置を渡す。
+local cover = math.max((c*a+s*b)/w,(s*a+c*b)/h)
+obj.zoom = obj.zoom*math.max(1+extra,cover)
+obj.rz = obj.rz+angle
+obj.ox = obj.ox+x
+obj.oy = obj.oy+y
+if blur >= 0.1 then obj.effect("放射ブラー","範囲",blur,"X",0,"Y",0,"サイズ固定",1) end
