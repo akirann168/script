@@ -1,0 +1,187 @@
+@ズームブラー
+--track0:拡大量,0,150,45,1
+--track1:放射ブラー,0,100,38,1
+--track2:発光,0,100,18,1
+--track3:鋭さ,0.5,3,1.25,0.01
+--check0:光を黒に,0
+-- 前後のカット境界を中央に置く。時間はフレーム単位に丸める。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+local e = t*t*(3-2*t)
+if e <= 0 then return end
+local dir = before and 1 or -1
+if obj.check0 then dir = -dir end
+local a = e^obj.track3
+obj.zoom = obj.zoom*(1+obj.track0/100*a)
+local b = obj.track1*a
+if b >= 0.1 then obj.effect("放射ブラー","範囲",b,"X",0,"Y",0,"サイズ固定",1) end
+local f = obj.track2*a*a
+if f >= 0.1 then obj.effect("単色化","強さ",f,"輝度を保持する",0,"color",obj.check0 and "000000" or "ffffff") end
+
+@回転ブラー
+--track0:回転角,0,45,12,0.1
+--track1:追加拡大,0,80,8,1
+--track2:放射ブラー,0,100,22,1
+--track3:発光,0,100,12,1
+--check0:回転反転,0
+-- 前後のカット境界を中央に置く。時間はフレーム単位に丸める。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+local e = t*t*(3-2*t)
+if e <= 0 then return end
+local dir = before and 1 or -1
+if obj.check0 then dir = -dir end
+local angle = obj.track0*e*dir
+local r = math.abs(angle)*math.pi/180
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+-- 回転後も画面四隅が画像内になるための拡大率。
+local cover = math.max(math.cos(r)+h/w*math.sin(r),math.cos(r)+w/h*math.sin(r))
+obj.zoom = obj.zoom*math.max(1,cover)*(1+obj.track1/100*e)
+obj.rz = obj.rz+angle
+if obj.track2*e >= 0.1 then obj.effect("放射ブラー","範囲",obj.track2*e,"X",0,"Y",0,"サイズ固定",1) end
+if obj.track3*e*e >= 0.1 then obj.effect("単色化","強さ",obj.track3*e*e,"輝度を保持する",0,"color","ffffff") end
+
+@スライドブラー
+--track0:移動量%,0,45,16,1
+--track1:角度,-180,180,0,1
+--track2:方向ブラー,0,200,70,1
+--track3:発光,0,100,10,1
+--check0:方向反転,0
+-- 前後のカット境界を中央に置く。時間はフレーム単位に丸める。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+local e = t*t*(3-2*t)
+if e <= 0 then return end
+local dir = before and 1 or -1
+if obj.check0 then dir = -dir end
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local r = obj.track1*math.pi/180
+local x = math.cos(r)*w*obj.track0/100*e*dir
+local y = math.sin(r)*h*obj.track0/100*e*dir
+-- 平行移動に必要な余白を自動で確保する。
+local cover = 1+2*math.max(math.abs(x)/w,math.abs(y)/h)
+obj.zoom = obj.zoom*cover
+obj.ox = obj.ox+x
+obj.oy = obj.oy+y
+local b = math.floor(obj.track2*e+0.5)
+if b > 0 then obj.effect("方向ブラー","範囲",b,"角度",obj.track1,"サイズ固定",1) end
+if obj.track3*e*e >= 0.1 then obj.effect("単色化","強さ",obj.track3*e*e,"輝度を保持する",0,"color","ffffff") end
+
+@にじみフェード
+--track0:ぼかし,0,200,75,1
+--track1:色の強さ,0,100,65,1
+--track2:拡大量,0,50,6,1
+--track3:鋭さ,0.5,3,0.8,0.01
+--check0:黒ににじむ,0
+-- 前後のカット境界を中央に置く。時間はフレーム単位に丸める。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+local e = t*t*(3-2*t)
+if e <= 0 then return end
+local dir = before and 1 or -1
+if obj.check0 then dir = -dir end
+local a = e^obj.track3
+local b = math.floor(obj.track0*a+0.5)
+if b > 0 then obj.effect("ぼかし","範囲",b,"縦横比",0,"光の強さ",0,"サイズ固定",1) end
+obj.zoom = obj.zoom*(1+obj.track2/100*a)
+if obj.track1*a >= 0.1 then obj.effect("単色化","強さ",obj.track1*a,"輝度を保持する",0,"color",obj.check0 and "000000" or "ffffff") end
+
+@カラーフラッシュ
+--track0:発光,0,100,100,1
+--track1:鋭さ,0.5,5,2,0.01
+--track2:放射ブラー,0,100,12,1
+--track3:拡大量,0,50,4,1
+--check0:黒にする,0
+-- 前後のカット境界を中央に置く。時間はフレーム単位に丸める。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+local e = t*t*(3-2*t)
+if e <= 0 then return end
+local dir = before and 1 or -1
+if obj.check0 then dir = -dir end
+local a = e^obj.track1
+obj.zoom = obj.zoom*(1+obj.track3/100*e)
+if obj.track2*e >= 0.1 then obj.effect("放射ブラー","範囲",obj.track2*e,"X",0,"Y",0,"サイズ固定",1) end
+if obj.track0*a >= 0.1 then obj.effect("単色化","強さ",obj.track0*a,"輝度を保持する",0,"color",obj.check0 and "000000" or "ffffff") end
+
+@RGBグリッチ
+--track0:色ずれ幅,0,100,24,1
+--track1:振れ幅,0,80,14,1
+--track2:色ずれ角,-180,180,0,1
+--track3:方向ブラー,0,100,10,1
+--check0:振れ反転,0
+-- 前後のカット境界を中央に置く。時間はフレーム単位に丸める。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+local e = t*t*(3-2*t)
+if e <= 0 then return end
+local dir = before and 1 or -1
+if obj.check0 then dir = -dir end
+local j = math.sin(k*2.39996323)*0.75+math.sin(k*4.73)*0.25
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local x = obj.track1*(w/1920)*e*j*(obj.check0 and -1 or 1)
+local y = obj.track1*(h/1080)*e*0.22*math.cos(k*1.73)
+local shift = math.floor(obj.track0*e*(0.75+0.25*math.abs(j))+0.5)
+obj.zoom = obj.zoom*(1+2*math.max(math.abs(x)/w,math.abs(y)/h)+2*shift/math.min(w,h))
+obj.ox = obj.ox+x
+obj.oy = obj.oy+y
+if shift > 0 then obj.effect("色ずれ","ずれ幅",shift,"角度",obj.track2,"強さ",100,"type",0) end
+local b = math.floor(obj.track3*e+0.5)
+if b > 0 then obj.effect("方向ブラー","範囲",b,"角度",obj.track2,"サイズ固定",1) end
+
+@ストレッチ
+--track0:伸び量,0,100,45,1
+--track1:方向ブラー,0,200,45,1
+--track2:発光,0,100,16,1
+--track3:鋭さ,0.5,3,1.2,0.01
+--check0:縦方向,0
+-- 前後のカット境界を中央に置く。時間はフレーム単位に丸める。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+local e = t*t*(3-2*t)
+if e <= 0 then return end
+local dir = before and 1 or -1
+if obj.check0 then dir = -dir end
+local a = e^obj.track3
+local s = 100+obj.track0*a
+local b = math.floor(obj.track1*a+0.5)
+if b > 0 then obj.effect("方向ブラー","範囲",b,"角度",obj.check0 and 90 or 0,"サイズ固定",1) end
+-- 拡大と縦横比を併用し、片方の軸のみ伸ばす。
+obj.zoom = obj.zoom*s/100
+obj.aspect = (obj.check0 and 1 or -1)*(1-100/s)
+if obj.track2*a*a >= 0.1 then obj.effect("単色化","強さ",obj.track2*a*a,"輝度を保持する",0,"color","ffffff") end

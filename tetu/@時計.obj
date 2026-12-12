@@ -1,0 +1,312 @@
+@Œvj
+--track0:ŠÔ[s],-432000,432000,0
+--track1:“®‚«Ó°ÄŞ,1,3,1,1
+--track2:Šî€»²½Ş,0,500,0,1
+--track3:Šî€”¼Œa,0,500,0
+--dialog:‰Šú(•ª•b),time0={0,0,0};ª‚ğ±İ¶°‚Åİ’è/chk,checkA=0;©“®‚ÅŠÔŒo‰ß/chk,check0=0;F/col,color="0xffffff";›’Zj/fig,figh="OŠpŒ`";‡˜±½”ä/Œa/»²½Ş,ASP_R_sizeh={70,0,70};›’·j/fig,figm="OŠpŒ`";‡˜±½”ä/Œa/»²½Ş,ASP_R_sizem={90,0,100};›•bj/fig,figs="lŠpŒ`";‡˜±½”ä/Œa/»²½Ş,ASP_R_sizes={99,0,100};±İ¶°ˆÊ’u,pos={0,-30,0,-60,0,-90};
+
+--x²ü‚è‰ñ“]ŠÖ”
+local function Rot_x(x,y,z,angle)
+ local x2,y2,z2
+ x2=x
+ y2=y*math.cos(angle)-z*math.sin(angle)
+ z2=y*math.sin(angle)+z*math.cos(angle)
+ return x2,y2,z2
+end
+--y²ü‚è‰ñ“]ŠÖ”
+local function Rot_y(x,y,z,angle)
+ local x2,y2,z2
+ x2=x*math.cos(angle)+z*math.sin(angle)
+ y2=y
+ z2=-x*math.sin(angle)+z*math.cos(angle)
+ return x2,y2,z2
+end
+--z²ü‚è‰ñ“]ŠÖ”
+local function Rot_z(x,y,z,angle)
+ local x2,y2,z2
+ x2=x*math.cos(angle)-y*math.sin(angle)
+ y2=x*math.sin(angle)+y*math.cos(angle)
+ z2=z
+ return x2,y2,z2
+end
+
+--draw->drawpolyŠÖ”(aspect•t‚«)
+function draw_p(obj,x,y,z,zoom,alpha,rx,ry,rz,aspect)
+
+-- rx,ry,rz=math.rad(rx),math.rad(ry),math.rad(rz)
+
+ local KW,KH=1,1
+
+ if(aspect>0)then
+  KW=1-aspect
+ else
+  KH=1+aspect
+ end
+
+ local W,H=zoom*KW,zoom*KH
+
+ local x0,y0,z0=-W/2,-H/2,0
+ local x1,y1,z1= W/2,-H/2,0
+ local x2,y2,z2= W/2, H/2,0
+ local x3,y3,z3=-W/2, H/2,0
+
+ x0,y0,z0=x0+x,y0+y,z0+z
+ x1,y1,z1=x1+x,y1+y,z1+z
+ x2,y2,z2=x2+x,y2+y,z2+z
+ x3,y3,z3=x3+x,y3+y,z3+z
+
+ x0,y0,z0=Rot_z(x0,y0,z0,rz)
+ x0,y0,z0=Rot_y(x0,y0,z0,ry)
+ x0,y0,z0=Rot_x(x0,y0,z0,rx)
+
+ x1,y1,z1=Rot_z(x1,y1,z1,rz)
+ x1,y1,z1=Rot_y(x1,y1,z1,ry)
+ x1,y1,z1=Rot_x(x1,y1,z1,rx)
+
+ x2,y2,z2=Rot_z(x2,y2,z2,rz)
+ x2,y2,z2=Rot_y(x2,y2,z2,ry)
+ x2,y2,z2=Rot_x(x2,y2,z2,rx)
+
+ x3,y3,z3=Rot_z(x3,y3,z3,rz)
+ x3,y3,z3=Rot_y(x3,y3,z3,ry)
+ x3,y3,z3=Rot_x(x3,y3,z3,rx)
+
+ obj.drawpoly(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3)
+
+end
+
+local S=obj.track0
+local Umode=obj.track1
+local hour,min,sec
+local hour0,min0,sec0=time0[1],time0[2],time0[3]
+local size0=obj.track2
+local R0=obj.track3
+local theta=(2*math.pi)/60
+local sankakuh,sankakum,sankakus=1,1,1
+local S2
+
+--OŠpŒ`‚Íª–{‚ª‚¸‚ê‚é‚Ì‚Å•â³
+if(figh=="OŠpŒ`")then
+ sankakuh=0.5
+end
+if(figm=="OŠpŒ`")then
+ sankakum=0.5
+end
+if(figs=="OŠpŒ`")then
+ sankakus=0.5
+end
+--
+
+if(check0==1)then
+ S=obj.time
+end
+
+local ASPh=ASP_R_sizeh[1]/100
+local ASPm=ASP_R_sizem[1]/100
+local ASPs=ASP_R_sizes[1]/100
+
+local Rh=(ASP_R_sizeh[2]+R0)
+local Rm=(ASP_R_sizem[2]+R0)
+local Rs=(ASP_R_sizes[2]+R0)
+
+local sizeh=ASP_R_sizeh[3]+size0
+local sizem=ASP_R_sizem[3]+size0
+local sizes=ASP_R_sizes[3]+size0
+
+local size_max=math.max(sizeh,sizem,sizes)
+
+--setanchor
+if(checkA==1)then
+ obj.setanchor("pos",3)
+ local th_h=math.atan2(pos[2],pos[1])+math.pi/2
+ local th_m=math.atan2(pos[4],pos[3])+math.pi/2
+ local th_s=math.atan2(pos[6],pos[5])+math.pi/2
+ hour0=th_h*12/(2*math.pi)
+ min0=th_m*60/(2*math.pi)
+ sec0=th_s*60/(2*math.pi)
+end
+--
+
+S2=S+(hour0-hour0%1)*3600+(min0-min0%1)*60+sec0
+
+if(Umode==1)then--‚·‚×‚Ä‚©‚­‚©‚­
+ hour=(S2-S2%3600)/3600
+ min=(S2-S2%60)/60
+ sec=(S2-S2%1)
+elseif(Umode==2)then--‚·‚×‚Ä‚Ê‚é‚Ê‚é
+ hour=(S2)/3600
+ min=(S2)/60
+ sec=S2
+elseif(Umode==3)then--•bj‚¾‚¯‚©‚­‚©‚­
+ hour=(S2)/3600
+ min=(S2)/60
+ sec=(S2-S2%1)
+end
+
+obj.setoption("dst","tmp",size_max*2,size_max*2)
+
+local RZ,ASPECT,CY
+
+obj.load("figure",figh, color,sizeh)
+RZ=hour*theta*5
+ASPECT=ASPh
+CY=obj.h/2*sankakuh+Rh
+draw_p(obj,0,-CY,0,sizeh,1,0,0,RZ,ASPECT)
+
+obj.load("figure",figm, color,sizem)
+RZ=min*theta
+ASPECT=ASPm
+CY=obj.h/2*sankakum+Rm
+draw_p(obj,0,-CY,0,sizem,1,0,0,RZ,ASPECT)
+
+obj.load("figure",figs, color,sizes)
+RZ=sec*theta
+ASPECT=ASPs
+CY=obj.h/2*sankakus+Rs
+draw_p(obj,0,-CY,0,sizes,1,0,0,RZ,ASPECT)
+
+obj.load("tempbuffer")
+
+@Œv–Ú·
+--track0:×İÀŞÑí,0,10000,0,1
+--track1:”¼Œa,0,1000,100
+--track2:±½Íß¸Ä”ä,-100,100,-90
+--track3:»²½Ş,0,500,10
+--dialog:›•b•ªÒÓØFF/col,color="0xffffff";›•b•ªÒÓØFŒ`/fig,figure="lŠpŒ`";›i•b•ªj‰ñ“],Rms=0;œÒÓØFF/col,color2="0xffffff";œÒÓØFŒ`/fig,figure2="OŠpŒ`";œ•b•ª‚É‘Š‘Î/chk,checkS=1;œij”¼Œa,r2=10;œij»²½Ş,size2=30;œij±½Íß¸Ä”ä,phi2=0;œij‰ñ“],Rh=0;i×İÀŞÑ>0j‰ñ“]/chk,checkR=1;
+
+local N=60
+local r=obj.track1
+local r2=r*checkS+r2
+local theta=(2*math.pi)/N
+local size=obj.track3
+local size2=size*checkS+size2
+local phi=(obj.track2+100)/2*90/100
+local phi2=(obj.track2*checkS+phi2+100)/2*90/100
+local phi,phi2=math.rad(phi),math.rad(phi2)
+local P,L,R,RZ
+local seed=obj.track0
+local FIG={"‰~","lŠpŒ`","OŠpŒ`","ŒÜŠpŒ`","˜ZŠpŒ`","¯Œ`"}
+
+if(seed>0)then
+ size=size+obj.rand(0,50,seed,1)
+ phi=phi+obj.rand(0,180,seed,1)
+ size2=size2+obj.rand(0,50,seed,2)
+ phi2=phi2+obj.rand(0,180,seed,2)
+ if(checkR==1)then
+  Rms=Rms+obj.rand(0,360,seed,1)
+  Rh=Rh+obj.rand(0,360,seed,2)
+ end
+ local k=obj.rand(1,6,seed,1)
+ figure=FIG[k]
+ local k=obj.rand(1,6,seed,2)
+ figure2=FIG[k]
+end
+
+local w=math.max(size+r,size2+r2)
+local h=w
+
+obj.setoption("dst","tmp",w*2,h*2)
+
+for i=1,N do
+
+if(i%5==0)then
+ obj.load("figure",figure2,color2,size2)
+ P=phi2
+ L=size2
+ R=r2
+ RZ=math.rad(Rh)
+else
+ obj.load("figure",figure,color,size)
+ P=phi
+ L=size
+ R=r
+ RZ=math.rad(Rms)
+end
+
+local X=R*math.cos(i*theta)
+local Y=R*math.sin(i*theta)
+
+local x0d=X+L*math.cos(i*theta+P+RZ)
+local x1d=X+L*math.cos(i*theta+(-P)+RZ)
+local x2d=X+L*math.cos(i*theta+(math.pi+P)+RZ)
+local x3d=X+L*math.cos(i*theta+(math.pi-P)+RZ)
+local y0d=Y+L*math.sin(i*theta+P+RZ)
+local y1d=Y+L*math.sin(i*theta+(-P)+RZ)
+local y2d=Y+L*math.sin(i*theta+(math.pi+P)+RZ)
+local y3d=Y+L*math.sin(i*theta+(math.pi-P)+RZ)
+ 
+obj.drawpoly(
+x0d,	y0d,	0,
+x1d,	y1d,	0,
+x2d,	y2d,	0,
+x3d,	y3d,	0
+)
+end
+
+obj.load("tempbuffer")
+
+@Œv•¶š”Õ
+--track0:”¼Œa,1,1000,70
+--track1:ƒ‚[ƒh,0,8,1,1
+--track2:ƒTƒCƒY,1,500,20,1
+--track3:•¶šÀ²Ìß,0,4,0,1
+--dialog:ƒtƒHƒ“ƒg,name="‚l‚r@ƒSƒVƒbƒN";•¶šF/col,col1="0xffffff";‘•üF(‰e“™)/col,col2="0x000000";‰ñ“]/chk,checkR=0;•¶š(Ó°ÄŞ0),M={"1","2","3","4","5","6","7","8","9","10","11","12"};ŒÂ•ÊµÌŞ¼Şª¸Ä/chk,checkK=0;
+
+local mode=obj.track1
+
+if(mode==1)then
+ M={"1","2","3","4","5","6","7","8","9","10","11","12"}
+elseif(mode==2)then
+ M={"ˆê","“ñ","O","l","ŒÜ","˜Z","µ","”ª","‹ã","\","\ˆê","\“ñ"}
+elseif(mode==3)then
+ M={"‡T","‡U","‡V","‡W","‡X","‡Y","‡Z","‡[","‡\","‡]","‡]‡T","‡]‡U"}
+elseif(mode==4)then
+ M={"ú@","úA","úB","úC","úD","úE","úF","úG","úH","úI","úIú@","úIúA"}
+elseif(mode==5)then
+ M={"ˆë","“ó","Q","ãæ","ŒŞ","—¤","½","J","‹è","E","Eˆë","E“ó"}
+elseif(mode==6)then
+ M={"‰N","“Ğ","‰K","’C","–¤","‹"}
+elseif(mode==7)then
+ M={"–¢","\","“Ñ","œú","ˆå","q"}
+elseif(mode==8)then
+ M={"‚¢‚¿","‚É","‚³‚ñ","‚æ‚ñ","‚²","‚ë‚­","‚È‚È","‚Í‚¿","‚«‚ã‚¤","‚¶‚ã‚¤","‚¶‚ã‚¤‚¢‚¿","‚¶‚ã‚¤‚É"}
+end
+
+local str_n,W
+local r=obj.track0
+local N=#M
+local theta=(2*math.pi)/N
+local size=obj.track2
+local type=obj.track3
+
+local X,Y
+local RZ=math.rad(obj.rz)
+
+if checkK~=1 then
+ obj.setoption("dst","tmp",(r)*2+size,(r)*2+size)
+end
+
+obj.setfont(name,size,type,col1,col2)
+
+for i=1,N do
+
+ X=r*math.cos(i*theta-math.pi/2+RZ)
+ Y=r*math.sin(i*theta-math.pi/2+RZ)
+
+ obj.load("text",M[i])
+
+ if(checkR==1)then
+  obj.rz=math.deg(i*theta+RZ)
+ end
+
+ if checkK==1 then
+  obj.effect()
+ end
+
+ obj.draw(X,Y,0)
+
+end
+
+if checkK~=1 then
+ obj.load("tempbuffer")
+end

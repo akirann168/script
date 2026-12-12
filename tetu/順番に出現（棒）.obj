@@ -1,0 +1,73 @@
+--track0:%,0,100,50
+--track1:隙間,0,10000,5
+--track2:長さ,0,10000,100
+--track3:幅,0,10000,10
+--dialog:分割数,local sep_num=5;反転/chk,local reflection=0;ランダム出現/chk,local random_order=0;ランダムシード, local random_seed=1;ディレイ[%], local delay=0;重なり[%], local overlap=0;色, local color_array={0xffffff};
+
+local type = obj.track0
+local speed = obj.track1
+local size = obj.track2
+local size2 = obj.track3
+local space = obj.track1
+local progress = obj.track0 / 100 + (overlap / 100 + delay/100) * obj.track0 / 100
+local child_total_progress = 1 / sep_num 
+local child_total_progress_overlap = child_total_progress + overlap / 100 * child_total_progress
+local delay_progress = delay / 100 * child_total_progress
+
+local child_progresses = {}
+
+local order = {}
+
+for i=1, sep_num do
+	order[i] = i
+end
+
+if random_order==1 then
+	for n=1, 10 do
+		for i=1, sep_num do
+			local tmp = order[i]
+			local c_index =  obj.rand(1, sep_num, random_seed+i, 1)
+			order[i] = order[c_index]
+			order[c_index] = tmp
+		end
+	end
+end
+
+
+-- Set child_totaltimes, child_progresses
+for i=1,sep_num do
+
+	if reflection==0 then
+		child_progresses[i] = (progress - (child_total_progress+delay_progress) * (i-1))/child_total_progress_overlap
+		child_progresses[i] = math.min(math.max(child_progresses[i], 0),1)
+	else
+		child_progresses[i] = (progress - child_total_progress * ((sep_num-i)))/child_total_progress_overlap
+		child_progresses[i] = math.min(math.max(child_progresses[i], 0),1)
+	end
+end
+
+obj.setoption("drawtarget", "tempbuffer", size, (size2+space)*sep_num-space)
+
+for i=1,sep_num do
+
+	local W = size
+	local H = size2
+	local w = W * child_progresses[order[i]]
+	local h = H
+	local x_base = -W/2
+	local y_base = i * (H+space) - (H+space) * (sep_num+1) / 2 
+
+	local color_index =  (i-1) % #color_array + 1
+
+	obj.load("figure","四角形",color_array[color_index],1)
+
+	obj.drawpoly(
+	x_base,		y_base-h/2,	0, 
+	x_base+w,	y_base-h/2,	0, 
+	x_base+w,	y_base+h/2,	0, 
+	x_base,		y_base+h/2,	0, 
+	0,0, obj.w,0, obj.w,obj.h, 0,obj.h)
+
+end
+
+obj.load("tempbuffer")

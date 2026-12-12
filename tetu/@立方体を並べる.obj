@@ -1,0 +1,94 @@
+@立方体を並べる
+--track0:サイズ,0,1500,50
+--track1:広がり,0,1000,100
+--track2:xz個数,1,20,3,1
+--track3:y個数,1,20,3,1
+--dialog:色/col,col="0xffffff";ライン幅,dia_LINE=2;精度,dia_seido=100;
+
+local seido=dia_seido/100
+local size=seido*obj.track0
+local line=dia_LINE*seido
+local sukima=1000/100
+local Nx,Ny,Nz=obj.track2-1,obj.track3-1,obj.track2-1
+local Ex=obj.track1
+
+--面を描く関数(3,4点を引数)
+draw_men=function(P1x,P1y,P1z,P2x,P2y,P2z,P3x,P3y,P3z,P4x,P4y,P4z)
+
+ local x1,y1=0,0
+ local x2,y2=0,0
+ local x3,y3=0,0
+ local x4,y4=0,0
+
+if(P4x==nil and P4y==nil and P4z==nil)then
+ P4x,P4y,P4z=P3x,P3y,P3z
+ obj.load("figure","三角形",col,size,line)
+ L=3/4*size/math.cos(math.rad(30))
+ x1,y1=size/2-L/2+sukima*math.cos(math.rad(30)),3/4*size-sukima*math.sin(math.rad(30))
+ x2,y2=size/2+L/2-sukima*math.cos(math.rad(30)),3/4*size-sukima*math.sin(math.rad(30))
+ x3,y3=size/2,0+sukima
+ x4,y4=x3,y3
+else
+ obj.load("figure","四角形",col,size,line)
+ x1,y1=0,0
+ x2,y2=0,obj.h
+ x3,y3=obj.w,obj.h
+ x4,y4=obj.w,0
+end 
+
+obj.effect()
+
+obj.drawpoly(
+P1x,P1y,P1z,
+P2x,P2y,P2z,
+P3x,P3y,P3z,
+P4x,P4y,P4z,                       
+x1,y1,x2,y2,x3,y3,x4,y4)
+
+end
+
+--正方形を描く関数
+local draw_hexa=function(x,y,z,k)
+
+local P={}
+P[1]={-1,-1,-1}
+P[2]={ 1,-1,-1}
+P[3]={ 1, 1,-1}
+P[4]={ 1, 1, 1}
+P[5]={-1, 1, 1}
+P[6]={-1,-1, 1}
+P[7]={-1, 1,-1}
+P[8]={ 1,-1, 1}
+
+for i=1,8 do
+ P[i][1],P[i][2],P[i][3]=k*P[i][1]+x,k*P[i][2]+y,k*P[i][3]+z
+end
+
+i1,i2,i3,i4=5,4,3,7
+draw_men(P[i1][1],P[i1][2],P[i1][3],P[i2][1],P[i2][2],P[i2][3],P[i3][1],P[i3][2],P[i3][3],P[i4][1],P[i4][2],P[i4][3])
+i1,i2,i3,i4=6,8,2,1
+draw_men(P[i1][1],P[i1][2],P[i1][3],P[i2][1],P[i2][2],P[i2][3],P[i3][1],P[i3][2],P[i3][3],P[i4][1],P[i4][2],P[i4][3])
+i1,i2,i3,i4=5,6,8,4
+draw_men(P[i1][1],P[i1][2],P[i1][3],P[i2][1],P[i2][2],P[i2][3],P[i3][1],P[i3][2],P[i3][3],P[i4][1],P[i4][2],P[i4][3])
+i1,i2,i3,i4=4,8,2,3
+draw_men(P[i1][1],P[i1][2],P[i1][3],P[i2][1],P[i2][2],P[i2][3],P[i3][1],P[i3][2],P[i3][3],P[i4][1],P[i4][2],P[i4][3])
+i1,i2,i3,i4=3,2,1,7
+draw_men(P[i1][1],P[i1][2],P[i1][3],P[i2][1],P[i2][2],P[i2][3],P[i3][1],P[i3][2],P[i3][3],P[i4][1],P[i4][2],P[i4][3])
+i1,i2,i3,i4=7,1,6,5
+draw_men(P[i1][1],P[i1][2],P[i1][3],P[i2][1],P[i2][2],P[i2][3],P[i3][1],P[i3][2],P[i3][3],P[i4][1],P[i4][2],P[i4][3])
+
+end
+
+local Zi=Nx/2
+local Zj=Ny/2
+local Zk=Nz/2
+
+for i=0,Nx do
+ for j=0,Ny do
+  for k=0,Nz do
+
+   draw_hexa((i-Zi)*Ex,(j-Zj)*Ex,(k-Zk)*Ex,obj.track0)
+
+  end
+ end
+end

@@ -1,0 +1,173 @@
+@球上パーティクル
+--track0:半径,0,1000,100
+--track1:表示列数%,0,100,100,1
+--track2:Y位相,-1000,1000,0
+--track3:ﾗﾝﾀﾞﾑ,0,1000,0
+--dialog:図形/fig,dia1="円";色/col,dia2="0xffffff";図形サイズ,dia_size=10;図形ライン幅,dia3=4000;列数,dia_retu=5;密度,dia_density=5;Yと半径の比%,dia_asp=100;音量-半径係数,K_AUD=0;半径上限,upper=500;半径下限,lower=50;音量-ﾗﾝﾀﾞﾑ係数,K_AUD2=0;ﾗﾝﾀﾞﾑ変化ﾌﾚｰﾑ,dia_framenum=50;ﾗﾝﾀﾞﾑ平坦化,H_num=3;精度(1以上),diaS=2;
+
+--Valueの上限と下限をカットする関数
+function cut(Value,Lower,Upper)
+ local v=0
+ if(Value>Upper)then
+  v=Upper
+ elseif(Value<Lower)then
+  v=Lower
+ else
+  v=Value
+ end
+ return v
+end
+
+--Valueの値をループさせる関数
+function loop(Value,Lower,Upper)
+ local v=Value
+ local haba=math.abs(Upper-Lower)
+ if(haba~=0)then
+  while(v>Upper)do
+   v=v-haba
+  end
+  while(v<Lower)do
+   v=v+haba
+  end
+ end
+ return v
+end
+
+local seido=diaS
+
+local figure=dia1
+local color=dia2
+local line=dia3
+local size=dia_size
+
+local RAND=obj.track3
+local ASP=dia_asp/100
+local R=obj.track0
+local N=dia_retu+1
+local N_v=math.floor(N*(1-obj.track1/100))+1
+local dphi=math.pi/N
+local density=dia_density/100
+
+if(N_v<N)then
+
+local buf={}
+local bufsize,bufnum=1,1
+local num=obj.getaudio(buf, "audiobuffer", "spectrum", bufsize)
+local val=buf[bufnum]
+if(K_AUD>0)then
+ R=R*val*K_AUD/5000
+ R=cut(R,lower,upper)
+end
+
+obj.setoption("billboard",3)
+
+obj.load("figure",figure,color,size*seido,line)
+obj.effect()
+
+local x,y,z=0,0,0
+local RX,RY,RZ=obj.rx,obj.ry,obj.rz
+--回転を消す(他のことに利用)
+obj.rx=0
+obj.ry=0
+obj.rz=0
+RX=math.rad(RX)
+RY=math.rad(RY)
+RZ=math.rad(RZ)
+
+VY=obj.track2
+
+local framenum=dia_framenum
+
+P={}
+for i=N_v,N do
+ P[i]={}
+ local phi=dphi*i-math.pi/2+VY
+ phi=loop(phi,-math.pi/2,math.pi/2)
+ local r=R*math.cos(phi)
+ local L=2*math.pi*r
+ local num=math.floor(L*density)
+ for j=1,num do
+  P[i][j]={}
+  tmp_rand_x,tmp_rand_y,tmp_rand_z=0,0,0
+  for k=1,framenum do
+   tmp_rand_x=tmp_rand_x+obj.rand(-RAND,RAND,i*100+j*1000+1+obj.frame+k,1)
+   tmp_rand_y=tmp_rand_y+obj.rand(-RAND,RAND,i*200+j*2000+2+obj.frame+k,2)
+   tmp_rand_z=tmp_rand_z+obj.rand(-RAND,RAND,i*300+j*3000+3+obj.frame+k,3)
+  end
+   P[i][j][1]=tmp_rand_x/framenum
+   P[i][j][2]=tmp_rand_y/framenum
+   P[i][j][3]=tmp_rand_z/framenum
+   if(K_AUD2>0)then
+    P[i][j][1]=P[i][j][1]*val*K_AUD2/5000
+    P[i][j][2]=P[i][j][2]*val*K_AUD2/5000
+    P[i][j][3]=P[i][j][3]*val*K_AUD2/5000
+   end
+ end
+end
+
+--平坦化
+for h=1,H_num do
+
+for i=N_v,N do
+ local phi=dphi*i-math.pi/2+VY
+ phi=loop(phi,-math.pi/2,math.pi/2)
+ local r=R*math.cos(phi)
+ local L=2*math.pi*r
+ local num=math.floor(L*density)
+ for j=1,num do
+  tmpP1,tmpP2,tmpP3=0,0,0
+  num2=0
+  --自分のまわりの値を足し算
+  for k=-1,1 do
+   for l=-1,1 do
+    local I=i+k
+    local J=loop(j+l,1,num)
+    if(P[I]~=nil)then
+     if(P[I][J]~=nil)then
+      tmpP1=tmpP1+P[I][J][1]
+      tmpP2=tmpP2+P[I][J][2]
+      tmpP3=tmpP3+P[I][J][3]
+      num2=num2+1
+     end
+    end
+   end
+  end
+  --まわりの数で割る（平均）
+  P[i][j][1]=tmpP1/num2
+  P[i][j][2]=tmpP2/num2
+  P[i][j][3]=tmpP3/num2
+ end
+end
+
+end
+
+for i=N_v,N do
+
+ local phi=dphi*i-math.pi/2+VY
+ phi=loop(phi,-math.pi/2,math.pi/2)
+ local r=R*math.cos(phi)
+ local L=2*math.pi*r
+ local num=math.floor(L*density)
+ local dsita=2*math.pi/num
+
+ for j=1,num do
+
+  local sita=dsita*j+RY
+  x=r*math.cos(sita)    +P[i][j][1]
+  y=R*math.sin(phi)*ASP +P[i][j][2]
+  z=r*math.sin(sita)    +P[i][j][3]
+  local rr=math.sqrt(y^2+x^2)
+  local ang=math.atan2(y,x)
+  x=rr*math.cos(ang+RZ)
+  y=rr*math.sin(ang+RZ)
+  local rr=math.sqrt(y^2+z^2)
+  local ang=math.atan2(z,y)
+  y=rr*math.cos(ang+RX)
+  z=rr*math.sin(ang+RX)
+  obj.draw(x,y,z,1/seido)
+
+ end
+
+end
+
+end

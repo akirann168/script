@@ -1,0 +1,89 @@
+--track0:Scale,0.01,1000,200
+--track1:強度,-1500,1500,100
+--track2:風速,-400,400,100
+--dialog:分割数,local div=10;Scale,local n_scl={1,1,1,1};Octave,local oct=1;Lacunary,local lac=2;wind x,local n_x=10;wind y,local n_y=0;wind z,local n_z=0;evolution,local n_w=0;固定[0/4],local const=1;
+--check0:アンチエイリアス,1;
+local V = {}
+V.sub   = function(a,b) return {a[1]-b[1],a[2]-b[2],a[3]-b[3],(a[4] or 0)-(b[4] or 0)} end
+V.add   = function(a,b) return {a[1]+b[1],a[2]+b[2],a[3]+b[3],(a[4] or 0)+(b[4] or 0)} end
+V.scale = function(v,x) return {v[1]*x,v[2]*x,v[3]*x,(v[4] or 0)*x} end
+V.mul   = function(a,b) return {a[1]*b[1],a[2]*b[2],a[3]*b[3],(a[4] or 0)*(b[4] or 0)} end
+
+local function set_meta(v,default)
+	if not tostring(v):find("table:") then
+		v = {v or 0}
+	end
+	default = default or {v[1],v[1],v[1],v[1]}
+	setmetatable(v,{__index = default})
+	return v
+end
+
+require("simplexnoise_utl")
+local fbm = simplexnoise_utl.fbm
+
+--------------------------------------------------------------------------------
+local noise_scale  = obj.track0 * 0.01
+local noise_amount = obj.track1
+local noise_speed  = obj.track2
+local dimension = 2
+if (obj.getoption("camera_mode") > 0) then dimension = 3 end
+if (n_z ~= 0) then dimension = 3 end
+if (n_w ~= 0) then dimension = 4 end
+if dimension==2 then noise_amount = noise_amount * 0.4 end
+
+local gain = 0.35
+local n_scl = set_meta(n_scl,{1,1,1,1})
+n_scl = V.scale(n_scl,0.0005 * noise_scale)
+
+local time = -obj.time * noise_speed
+local n_offset = {
+	n_x * time + obj.x+obj.ox,
+	n_y * time + obj.y+obj.oy,
+	n_z * time + obj.z+obj.oz,
+	n_w * time
+}
+
+--------------------------------------------------------------------------------
+local w,h = obj.w, obj.h
+local w2,h2 = w/2,h/2
+local asp = (w > h) and h/w or w/h
+if not tostring(div):find("table:") then div = {div} end
+local dw,dh = div[1],div[2] or math.ceil(div[1] * asp)
+local ws,hs = w/dw, h/dh
+const = set_meta(const,{0,0,0,0})
+if not obj.check0 then
+	obj.setoption("antialias",0)
+end
+
+local x,y,nx,ny,nz
+local v = {}
+for i=0,dh do
+	v[i]={}
+	for j=0,dw do
+		x,y = ws*j, hs*i
+		local cs = {[0]=1, x/w, 1-(x/w), y/h, 1-(y/h)}
+		local nd = cs[const[1]%5] * cs[const[2]%5] * cs[const[3]%5] * cs[const[4]%5]
+		local vn = V.mul( V.add({x,y,0},n_offset), n_scl)
+		nx = fbm(dimension, {vn[1],vn[2],vn[3]+3,vn[4]+1}, oct, lac, gain)
+		ny = fbm(dimension, {vn[1]+3,vn[2],vn[3],vn[4]+2}, oct, lac, gain)
+		nz = fbm(dimension, {vn[1],vn[2]+3,vn[3],vn[4]+3}, oct, lac, gain)
+		v[i][j] = {
+			nx * noise_amount * nd + x - w2,
+			ny * noise_amount * nd + y - h2,
+			nz * noise_amount * nd,
+			(nx + 1)
+		}
+	end
+end
+
+local u0,v0,u1,v1
+local a,b,c,d
+for i=0,dh-1 do
+	for j=0,dw-1 do
+		u0,v0 = ws*j,hs*i
+		u1,v1 = u0+ws,v0+hs
+		a,b,c,d = v[i][j], v[i][j+1], v[i+1][j+1], v[i+1][j]
+		obj.drawpoly(a[1],a[2],a[3], b[1],b[2],b[3], c[1],c[2],c[3], c[1],c[2],c[3], u0,v0, u1,v0, u1,v1, u1,v1, 1)
+		obj.drawpoly(a[1],a[2],a[3], c[1],c[2],c[3], d[1],d[2],d[3], d[1],d[2],d[3], u0,v0, u1,v1, u0,v1, u0,v1, 1)
+	end
+end

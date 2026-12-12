@@ -1,0 +1,202 @@
+--[[
+
+画像を移動するアニメーションをする際に軌跡を作るスクリプトです。
+
+移動アニメーションさせないと何も起きませんよ。
+
+
+トラックバーの「Delay」は秒単位で時間差を指定します。
+これは元の画像と軌跡の最後の画像のずれ時間です。
+
+
+ダイアログの「個別Delay」は個別オブジェクトの場合のずれを秒単位で指定します。
+個別オブジェト全体でのズレになっています。
+例えば個別テキストの「あいうえお」だった場合は「あ」と「お」の時間差になります。(但しオーダーによる)
+
+
+動作をきっちり最後まで表示させたい場合はオブジェクトの最後に
+移動アニメーションさせていない区間が「Delay」 + 「個別Delay」秒必要です。
+
+
+トラックバーのRandomはダイアログ設定のランダムの項目の影響度を変更します。
+ダイアログの設定が全て0だと何も起きない点に注意。
+
+
+col1  : テーブルで色を無制限に入れられますがその場合col2以下は無視されます。
+	col2 ～ col5は空欄で無効化します。
+
+
+order : 個別オブジェクトのずれのタイミング順を変更します。 
+	0と1は同じで元の順番です。
+	2は中央から / 3はシャッフル/ 4以上はランダムで、5以上はシード値が増加します。 
+	また、マイナスだと順序が反転します。
+
+]]
+------------------------------------------------------------------------------------------------------------------------
+--DelayDraw
+------------------------------------------------------------------------------------------------------------------------
+--track0:Delay,0,10,0.5,0.01
+--track1:描画数,2,500,5,1
+--track2:Random,0,100,0
+--track3:色強度,0,100,100
+--check0:描画順反転,0
+--dialog:col1(テーブル可)/col,local col1=0x00819c; col2/col,col2=0xff0048; col3/col,col3=0xfcab5c;col4/col,col4=0x9fcbeb;col5/col,col5=0xf1e1f0;○先頭は塗らない/chk,local np=1;○グラデーション化/chk,local grd=1;塗りfadetype[0~2],local npfade=0;透明度Decay%,local decay=0;個別Delay,local indelay=0;└ order[1~3],local order=0;ﾗﾝﾀﾞﾑ位置,local randP=0;└ サイズ,local randS=0;└ 時間,local randT=0;seed,local seed=0;
+--------------------------------------------------------------------------------
+local function lerp(t,a,b) return a + (b-a) * t end
+local function clamp(x) return (x<=0 and 0) or (x>=1 and 1) or x end
+local function linear(t,a,b,A,B) return clamp((t-a)/(b-a)) * (B-A)+A end
+local function length2(a,b) return math.sqrt((b[1]-a[1])^2+(b[2]-a[2])^2+(b[3]-a[3])^2) end
+local abs = math.abs
+
+local hsv = 0
+local CNV = (hsv==1 and HSV) or (RGB)
+local function color_lerp(t ,c0 ,c1)
+	local a,b = {CNV(c0)},{CNV(c1)}
+	return CNV(a[1]+(b[1]-a[1])*t , a[2]+(b[2]-a[2])*t, a[3]+(b[3]-a[3])*t )
+end
+
+local index = obj.index
+local order = order or 1
+if (abs(order)==2) then
+	index = abs(obj.index*2 - obj.num + 1)
+elseif (abs(order)==3) then
+	local ind = {}
+	for i=0,obj.num-1 do
+		ind[i+1] = i
+	end
+	math.randomseed(seed or 0)
+	local j
+	for i = obj.num,2,-1 do
+		j = math.random(i)
+		ind[i], ind[j] = ind[j], ind[i]
+	end
+	index = ind[obj.index+1]
+elseif (abs(order)>3) then
+	index = obj.rand(0,obj.num-1,(seed or -1) + abs(order),1)
+end
+index = index / math.max(1,obj.num-1)
+if (order<0) then
+	index = 1 - index
+end
+
+--------------------------------------------------------------------------------
+obj.setoption("focus_mode","fixed_size")
+local gv  = obj.getvalue
+local delay  = obj.track0
+local num    = obj.track1
+local random = obj.track2/100
+local amount = obj.track3
+indelay = (indelay or 1)
+decay = (decay or 0) * 0.01
+randT = randT * random * delay
+randS = randS * random
+randP = randP * random
+
+if tostring(col1):find("table:") then
+   col1 = col1
+elseif col1<0 then
+	require("Colorize")
+	col1 = Colorize[-col1]
+	if type(col1[#col1])=="string" then table.remove(col1,#col1) end
+else
+   col1 = {col1}
+   if col2 then table.insert(col1,col2) end
+   if col3 then table.insert(col1,col3) end
+   if col4 then table.insert(col1,col4) end
+   if col5 then table.insert(col1,col5) end
+	 col2,col3,col4,col5 = nil,nil,nil,nil
+end
+
+-- 先頭を手前に表示するため遅れる方から描画する。カラー順番反転
+if not obj.check0 and (grd==1) then
+  local c={}
+    for i=0,#col1-1 do
+      c[#col1-i]=col1[i+1]
+    end
+  col1 = c
+end
+
+obj.effect()
+obj.copybuffer("cache:o","obj")
+local g_zoom  = 100/gv("zoom")
+local g_alpha = 1/gv("alpha")
+local x_,y_,z_=obj.x,obj.y,obj.z
+local ox,oy,oz = obj.ox,obj.oy,obj.oz
+for i=0,num-1 do
+	-- if i==num-1 then obj.copybuffer("obj","cache:o") end
+	obj.copybuffer("obj","cache:o")
+	local t  = i/(num-1)
+	local dc = (num-i)*decay / num
+	if not (obj.check0) then
+		t  = 1 - t
+		dc = 1 - dc
+	end
+	local r = clamp(1-randT) + rand(1,1000,seed,seed+i)/1000 * randT
+	local delaytime = (t*delay + index*indelay)
+	local id = math.max(0,obj.time - delaytime)
+	local is_draw = 1 --(obj.time<=obj.totaltime - delaytime) and (obj.time - delaytime > 0)
+	local is_first = (obj.check0 and (i < num-1)) or (not obj.check0 and (i > 0))
+	id = math.min(id * r ,obj.totaltime)
+
+	if (is_draw) then
+		local rpx,rpy,rpz = 0,0,0
+		if (randP~=0) then
+			rpx = rand(-1000,1000,100+seed+i,i)/1000 * randP
+			rpy = rand(-1000,1000,200+seed+i,i)/1000 * randP
+			rpz = rand(-1000,1000,300+seed+i,i)/1000 * randP
+		end
+
+		local randzoom = rand(0,100,seed+i,obj.index)*0.01
+		local zoom  = gv("zoom",id)*0.01 * g_zoom
+		if not (np==1 and i==num-1) then
+			zoom = linear(random,0,1,zoom,randzoom*zoom*randS*0.01) --math.max(0, zoom + (randzoom-zoom) * randS*0.01)
+		end
+
+		local alpha = gv("alpha",id)
+		alpha = (alpha < 0.01 and 0) or (alpha * obj.alpha * g_alpha)
+		if (decay>0) then
+				alpha = alpha * dc
+		end
+
+		local x  = gv("x", id) - obj.x + rpx
+		local y  = gv("y", id) - obj.y + rpy
+		local z  = gv("z", id) - obj.z + rpz
+		local rx = gv("rx",id) - obj.rx
+		local ry = gv("ry",id) - obj.ry
+		local rz = gv("rz",id) - obj.rz
+		local l = length2({x,y,z},{x_,y_,z_})
+
+		
+		if  (i ~= num-1) then
+			alpha = linear(l,0.01,1,0,alpha) -- この部分をコメントアウトすると回転のみでも動作します。
+		end
+
+		x_,y_,z_ = x,y,z
+		obj.ox,obj.oy,obj.oz = ox+x,oy+y,oz+z
+		-- obj.effect()
+		if (alpha>0) then
+			-- 単色化
+			if (amount*alpha>0) then
+				local color = col1[math.floor(i)%#col1+1]
+				if (grd==1) then
+					local C = #col1
+					local N = i/(num-1) * (1-1/C)
+					local I,D = math.modf(C * N + 1)
+					local cu = math.floor(N+I)
+					color = color_lerp(D,col1[cu],col1[cu%C+1])
+				end
+				local am = amount
+				if (npfade==1) then
+					am = am*t
+				elseif (npfade==2) then
+					am=am*(1-t)
+				end
+				if (np==1) and i >= ( (num-1) - i/(num-1) ) then --i==num-1 then
+					am=0
+				end
+				obj.effect("単色化","強さ",am,"color",color,"輝度を保持する",0)
+			end
+			obj.draw(0,0,0,zoom,alpha,rx,ry,rz)
+		end
+	end
+end

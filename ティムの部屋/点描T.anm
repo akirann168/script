@@ -1,0 +1,29 @@
+--track0:ƒTƒCƒY,3,300,10,1
+--track1:ˆÊ’u½ÞÚ%,0,100,50
+--track2:ƒsƒbƒ`%,50,100,75
+--track3:F•,0,255,32,1
+--dialog:”wŒi‚É’…F/chk,_1=0;„¤”wŒiF/col,_2=0xffffff;„¤”wŒi‚ðŒ³ŠG‚É/chk,_3=0;3D“I•\Ž¦/chk,_4=0;„¤ŠÂ‹«Œõ,_5=20;„¤ŠgŽUŒõ,_6=80;„¤‹¾–ÊŒõ,_7=60;@„¤Œõ‘ò“x,_8=30;ƒV[ƒh,_9=0;„¤•Ï‰»ŠÔŠu,_10=0; PI,_0=nil
+--check0:FŽQÆˆÊ’uŒÅ’è,0;
+require("T_Sketch_Module")
+_0=_0 or {}
+local Sz=_0[1] or obj.track0
+local Dx=_0[2] or obj.track1
+local Pt=_0[3] or obj.track2
+local Cw=_0[4] or obj.track3
+local Oc=_0[0]==nil and obj.check0 or _0[0]
+_0=nil
+local ck1=_1 or 0
+local Bol=_2 or 0xffffff
+local ck2=_3 or 0
+local ck3=_4 or 0
+local La=_5 or 20
+local Ld=_6 or 80
+local Ls=_7 or 60
+local Ns=_8 or 30
+local SD=_9 or 0
+local sR=_10 or 0
+_1=nil _2=nil _3=nil _4=nil _5=nil _6=nil _7=nil _8=nil	_9=nil _10=nil
+if sR>0 then SD=SD+math.floor(obj.time*obj.framerate/sR) end
+local userdata,w,h=obj.getpixeldata()
+T_Sketch_Module.Sketch(userdata,w,h,Sz,Dx,Pt,Cw,ck1+2*ck2,Bol,ck3,La,Ld,Ls,Ns,SD,Oc)
+obj.putpixeldata(userdata)

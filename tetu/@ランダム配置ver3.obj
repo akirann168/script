@@ -1,0 +1,148 @@
+@ランダム配置
+--track0:ライン幅,0,4000,4000
+--track1:拡大[%],0,1000,100
+--track2:数,0,1000,80
+--track3:範囲%,0,5000,100
+--dialog:範囲表示/chk,checkH=0;範囲の形/fig,keijou="四角形";図形の形/fig,fig="円";ランダムに回す/chk,checkR=0;回転モード(0～2),modeR=0;サイズ下限,size_s=10;サイズ上限,size_u=50;カラー下限/col,col_s=0x000000;カラー上限/col,col_u=0xffffff;不透明度下限,alp_s=0;不透明度上限,alp_u=100;pos,pos={-100,-100,100,100};
+seed=0
+lineB=obj.track0
+zoom=obj.track1
+num=2
+N=obj.track2
+hanni=obj.track3/100
+X={}
+Y={}
+
+--関数宣言
+function drawsq(x0,y0,x1,y1)
+	obj.load("figure","四角形",0xffffff)
+	obj.drawpoly(
+	x0,y0,0,
+	x1,y0,0,
+	x1,y1,0,
+	x0,y1,0,
+	0,	0,
+	obj.w,	0,
+	obj.w,	obj.h,
+	0,	obj.h,
+	0.5
+	)
+
+	cx=(x0+x1)/2
+	cy=(y0+y1)/2
+
+end
+
+function drawbl(cx,cy,r0,r1)
+	obj.load("figure","円",0xffffff,r1*2,(r1-r0))
+	obj.draw(cx,cy,0,1,0.5)
+
+end
+-----------------------------------------
+
+obj.zoom=1
+obj.rz=0
+
+--アンカー表示領域--------------------------
+if(checkH==1)then
+obj.setanchor("pos",num)
+
+for i=0,2 do
+	X[i] = pos[i*2+1]
+	Y[i] = pos[i*2+2]
+end
+
+if(keijou=="四角形")then
+	drawsq(X[0],Y[0],X[1],Y[1])
+elseif(keijou=="円")then
+
+L0=math.sqrt(X[0]*X[0]+Y[0]*Y[0])
+L1=math.sqrt(X[1]*X[1]+Y[1]*Y[1])
+
+R_u=math.max(L0,L1)
+R_s=math.min(L0,L1)
+
+	drawbl(0,0,R_s,R_u)
+else
+	cx=(X[0]+X[1])/2
+	cy=(Y[0]+Y[1])/2
+
+	obj.setfont("MS ゴシック",15,0,0xffffff)
+	obj.load("text","対応していない形状です")
+	obj.draw(cx,cy,0)
+end
+
+
+end
+
+for i=0,num-1 do
+	X[i] = pos[i*2+1]
+	Y[i] = pos[i*2+2]
+end
+-----------------------------------------
+if(modeR==0)then
+KR0=1
+KR1=0
+KR2=0
+elseif(modeR==1)then
+KR0=0
+KR1=1
+KR2=0
+elseif(modeR==2)then
+KR0=0
+KR1=0
+KR2=1
+end
+
+
+cx=(X[0]+X[1])/2
+cy=(Y[0]+Y[1])/2
+
+x_s=math.min(X[0],X[1])
+x_u=math.max(X[0],X[1])
+y_s=math.min(Y[0],Y[1])
+y_u=math.max(Y[0],Y[1])
+xy_s=math.min(x_s,y_s)
+
+L0=math.sqrt(X[0]*X[0]+Y[0]*Y[0])
+L1=math.sqrt(X[1]*X[1]+Y[1]*Y[1])
+
+R_u=math.max(L0,L1)
+R_s=math.min(L0,L1)
+
+if(N>0)then
+for i=0,N do
+col=rand(col_s,col_u,i+seed,i)
+size=rand(size_s,size_u,i+seed,i)
+obj.load("figure",fig,col,size*(zoom/100),lineB)
+
+if(keijou=="四角形")then
+	px=rand(x_s,x_u,i+seed,i)
+	py=rand(y_s,y_u,i*i+seed,i)
+	px=cx+(px-cx)*hanni
+	py=cy+(py-cy)*hanni
+	sita=math.atan2(-px,py)+math.pi/2+KR1*obj.rz*math.pi/180+KR2*obj.rz*math.pi/180
+	R=math.sqrt(px*px+py*py)
+	px=R*math.cos(sita)*hanni
+	py=R*math.sin(sita)*hanni
+elseif(keijou=="円")then
+	sita=rand(0,360,i+seed,i)+KR1*obj.rz+KR2*obj.rz
+	sita=sita*math.pi/180
+	R=rand(R_s,R_u,i+seed,i)
+	px=R*math.cos(sita)*hanni
+	py=R*math.sin(sita)*hanni
+end
+
+obj.rz=KR2*obj.rz+KR0*obj.rz
+
+if(checkR==1)then
+obj.rz=obj.rz+rand(0,360,i*i+seed,i)
+end
+
+alp=rand(alp_s,alp_u,i+seed,i)/100
+
+obj.effect()
+obj.draw(px,py,0,1,alp)
+end
+end
+

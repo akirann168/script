@@ -1,0 +1,549 @@
+--[[
+
+GetColorV2もどき。こちらの方がやや軽量ですが別物。
+1．Set > [Geometry]    : 頂点数を設定。初期化。(必須。一番上に付ける)
+2. Model > いろいろ     : モデルを生成。 複数用意するとモーフ出来る。
+3. Model > [Morph]     : モデル形状をモーフ、モデルの追加順でモーフ。モーフをつけなかった場合は表示されるモデルは一番下につけた物になる。
+4. Effect > いろいろ   : エフェクター。付けた分だけ、つけた順にかかる
+5. Render > Face,line : 描画、つけた分だけ描画する。(ある意味必須。)
+
+	Vec3.lua
+	gen_vertex.lua
+	flat_shader.lua
+	noise.lua
+  	以上を@GEN-VERTEX.anmと同じ場所に。
+
+]]
+
+
+
+@Set > [Geometry]
+--track0:Scale,0,5000,100
+--track1:φθψ回転,0,1,0,1
+--check0:平面生成,1;
+--dialog:分割数x,local xn=10;分割数y,local yn=10;複製数,local replicate=0;複製奥行(平面),local rep_scl=100;別ﾚｲﾔ使用,local layer=nil;面生成(正面)/chk,local front=1;面生成(上面)/chk,local top=1;面生成(側面)/chk,local side=1;
+gen_vertex = require("gen_vertex")
+local total_scale = obj.track0*0.01
+local rotmode = (obj.track1==1) or false
+
+-- 初期設定をgen_vertexに入れ込む
+gen_vertex:init(xn,yn,replicate,total_scale,rotmode)
+
+-- 設定に基づいて色を取得 = gen_vertex.v_color (戻り値colorはテスト用のおまけ)
+local color = gen_vertex:Get_rgb(nil,layer)
+
+-- 頂点数は固定なのでここでポリゴン用頂点インデックスを作成 = gen_vertex.v_index
+gen_vertex:Gen_v_index(front,top,side)
+
+-- モデル(頂点)の生成  = vrx.model[i]
+if obj.check0 then
+	gen_vertex:Plane(rep_scl,gen_vertex.w * total_scale,gen_vertex.h * total_scale,0)
+end
+
+local state = nil
+for i=1,8 do
+	state = obj.getoption("script_name",i,true):find("[Model Render]")
+	if (state) then
+		--obj.setoption("draw_state",false)
+		break
+	end
+end
+
+-- local function spl(line)
+-- local t={}
+-- 	string.gsub(line,"(%S+)", function (v) table.insert(t,tonumber(v)) end)
+-- 	return t
+-- end
+
+-- スクリプト全体の流れのテスト
+if (script_test) then
+	-- model生成
+	gen_vertex:Plane(rep_scl,gen_vertex.w * total_scale,gen_vertex.h * total_scale,100,false)
+	gen_vertex:Disc(rep_scl,gen_vertex.w * total_scale ,0)
+	gen_vertex:Disc(rep_scl,gen_vertex.w * total_scale ,gen_vertex.w * total_scale/2)
+	gen_vertex:Deform_noise_model(200,5,2,2,0.25,1,0,0,0)
+	gen_vertex:Cylinder(rep_scl/5,gen_vertex.w * total_scale / 2 ,gen_vertex.h*2,0)
+	gen_vertex:Sphere(rep_scl/5,gen_vertex.w * total_scale/2,100)
+	gen_vertex:Torus(rep_scl/5,30,gen_vertex.w * total_scale)
+
+	-- モデルのモーフ
+	local mn = #gen_vertex.model
+	local mt,d = math.modf(morph/100)
+	gen_vertex:Morph_model(d*d*(3-2*d),gen_vertex.model[mt%mn+1],gen_vertex.model[(mt+1)%mn+1],0.05)
+	gen_vertex:Rotate()
+	for i=1,#gen_vertex.vertex do
+		local v = gen_vertex.vertex[i]
+		obj.load("figure","円", RGB(v[4]*255,v[5]*255,v[6]*255),10)
+		obj.cx,obj.cy,obj.cz = 0,0,0
+		if v[7] > 0.00001 then
+			obj.draw(v[1],v[2],v[3],0.5,1)
+		end
+	end
+	local shader = require("flat_shader")
+	LightObject = {}
+	if obj.index==0 then
+		Createlight({0,-200,-500},0xe8cfba,1,100,1200)
+	end
+	shader:init(380,60, {0.2,0.2,0.2},.25,1,10)
+	obj.load("figure","四角形",0xfffff,1)
+	local v,id = gen_vertex.vertex,gen_vertex.v_index
+
+	for i=1,#id,1 do
+		--obj.alpha=1
+		--local alp = obj.rand(0,100,2,i)*0.01
+		--if alp>0.1 then
+		--	obj.alpha = alp
+			shader:Drawface(v[id[i][1]],v[id[i][2]],v[id[i][3]])
+		--end
+	end
+end
+
+--/////////////////////////////////////////////////////////////////////////////
+
+@Model > Plane
+--track0:Width,0,9000,100
+--track1:Height,0,9000,100
+--track2:displace,-5000,5000,0
+--track3:Scale,0,500,100
+--check0:pixelでｻｲｽﾞ指定,1
+--dialog:複製ｽｹｰﾙ,local rep_scl=100;位置,local pos={0,0,0};回転,local rot={0,0,0};Displace map,disp_map=0;└ offset,local disp_ofs=0;
+--require("gen_vertex")
+local width = obj.track0
+local height = obj.track1
+local displace = obj.track2
+local scale = obj.track3*0.01
+local depth = 100
+disp_ofs = disp_ofs or 0
+if (obj.check0) then
+	gen_vertex:Plane(rep_scl*0.01,width,height,displace,disp_map,disp_ofs*0.01)
+else
+	gen_vertex:Plane(rep_scl*0.01, gen_vertex.w*width*0.01, gen_vertex.h*height*0.01, displace,disp_map,disp_ofs*0.01)
+end
+gen_vertex:Transform_model(pos,rot,scale)
+
+--/////////////////////////////////////////////////////////////////////////////
+@Model > Disc
+--track0:Outer,0,9000,300
+--track1:Inner,0,9000,0
+--track2:from,-360,360,0
+--track3:to,-360,360,360
+--dialog:複製ｽｹｰﾙ,local rep_scl=100;位置,local pos={0,0,0};回転,local rot={0,0,0};変位,local displace=0;Displace map,disp_map=0;└ offset,local disp_ofs=0;
+local radius_o = obj.track0
+local radius_i = obj.track1
+local slice_from = obj.track2
+local slice_to	 = obj.track3
+gen_vertex:Disc(rep_scl, radius_o, radius_i, math.rad(slice_from), math.rad(slice_to),displace,disp_map,disp_ofs*0.01)
+gen_vertex:Transform_model(pos,{rot[3],rot[2],rot[1]},(scale or 1))
+
+--/////////////////////////////////////////////////////////////////////////////
+@Model > Cylinder
+--track0:radius,0,9000,300
+--track1:height,0,9000,100
+--track2:twist,-720,720,0
+--track3:Displace,-5000,5000,0
+--check0:pixelで高さ指定,0
+--dialog:複製ｽｹｰﾙ,local rep_scl=100;位置,local pos={0,0,0};回転,local rot={0,0,0};ｽﾗｲｽ,local slice={0,  360};Displace map,disp_map=0;└ offset,local disp_ofs=0;
+local radius = obj.track0
+local height = obj.track1
+local twist = obj.track2
+local displace = obj.track3
+if not (obj.check0) then
+	height = gen_vertex.h * height * 0.01
+end
+gen_vertex:Cylinder(rep_scl*0.01, radius, height, twist,math.rad(slice[1] or 0),math.rad(slice[2] or 360), displace,disp_map,disp_ofs*0.01)
+gen_vertex:Transform_model(pos,rot,(scale or 1))
+
+
+--/////////////////////////////////////////////////////////////////////////////
+@Model > Sphere
+--track0:radius,0,2000,300
+--track1:name,0,100,0
+--track2:name,0,100,0
+--track3:Displace,-1000,1000,0
+--dialog:複製ｽｹｰﾙ,local rep_scl=100;位置,local pos={0,0,0};回転,local rot={0,0,0};ｽﾗｲｽ横,local slice={0,  360};ｽﾗｲｽ縦,local slice1={0,  180};Displace map,disp_map=0;└ offset,local disp_ofs=0;
+--check0:
+local radius = obj.track0
+local twist = math.rad(obj.track1)
+local twist1 = math.rad(obj.track2)
+local displace = obj.track3
+local s_from = math.rad(slice[1] or 0)
+local s_to = math.rad(slice[2] or 360)
+local s1_from = math.rad(slice1[1] or 0)
+local s1_to = math.rad(slice1[2] or 0)
+gen_vertex:Sphere(rep_scl*0.01 ,radius, s_from, s_to, s1_from, s1_to, twist,twist1,displace,disp_map,disp_ofs*0.01)
+gen_vertex:Transform_model(pos,rot,(scale or 1))
+
+--/////////////////////////////////////////////////////////////////////////////
+@Model > Torus
+--track0:Radius1,0,1000,50
+--track1:Radius2,0,5000,200
+--track2:Comp1,-360,360,360
+--track3:Comp2,-360,360,360
+--dialog:複製ｽｹｰﾙ,local rep_scl=100;位置,local pos={0,0,0};回転,local rot={0,0,0};小径回転,local rot2=0;変位,local displace=0;Displace map,disp_map=0;└ offset,local disp_ofs=0;
+--check0:--,0
+local radius1 = obj.track0
+local radius2 = obj.track1
+local comp1 = obj.track2/360
+local comp2 = obj.track3/360
+gen_vertex:Torus(rep_scl*0.01,radius1,radius2,comp1,comp2,rot1,rot2, displace,disp_map,disp_ofs*0.01)
+gen_vertex:Transform_model(pos,rot,(scale or 1))
+
+--/////////////////////////////////////////////////////////////////////////////
+@Model > [ModelMorph]
+--track0:Morph,0,1000,0
+--track1:delay,0,1000,0
+--track2:random,-1000,1000,0
+--track3:name,0,100,0
+--dialog:seed,local seed=1;fade/chk,local fade=0;order,local order=0;
+local morph = obj.track0
+local delay = obj.track1*0.001
+local random = obj.track2
+-- モデルのモーフ
+local mn = #gen_vertex.model
+local mt,d = math.modf(morph/100)
+gen_vertex:Morph_model( d*d*(3-2*d) ,gen_vertex.model[mt%mn+1],gen_vertex.model[(mt+1)%mn+1],delay,order,random,seed,fade)
+
+--/////////////////////////////////////////////////////////////////////////////
+@Effect > Noise
+--track0:Scale,0,1000,100
+--track1:toPos,-5000,5000,0
+--track2:toCol,0,1000,0
+--track3:toAlpha,0,500,0
+--check0:global,0
+--dialog:PosAmount[xyz],local p_dim={1, 1, 1};DotSize,local s_am=0;NoiseScale[xyz],local s_dim={1, 1, 1};└ bias,local bias={0, 0, 0};└ octaves,local oct=1;└ lacunarity,local lac=2;└ gain,local gain=0.25;└ evolution,local evo=0;└ wind,local wind={0, 0, 0};clamp/chk,local cl=0;
+setmetatable(s_dim,{__index={1,1,1}})
+setmetatable(p_dim,{__index={1,1,1}})
+local scl = Vec3.scale(s_dim, obj.track0*0.1)
+local to_pos = Vec3.scale(p_dim,obj.track1)
+local to_col = obj.track2 * 0.01
+local to_alp = obj.track3 * 0.01
+local global = obj.check0 and 1 or 0
+
+if (#gen_vertex.vertex==0) then
+	gen_vertex:Array_model()
+end
+
+setmetatable(wind,{__index={0,0,0}})
+wind = Vec3.scale(wind,0.01)
+gen_vertex:Noise_init(scl,oct,lac,gain,evo*0.01,wind,global or 1,bias,cl)
+gen_vertex:Deform_noise(to_pos, to_col, to_alp,1)
+gen_vertex.size_am = s_am
+
+
+--/////////////////////////////////////////////////////////////////////////////
+@Effect > Twist
+--track0:TwistX,-1000,1000,0
+--track1:TwistY,-1000,1000,0
+--track2:TwistZ,-1000,1000,0
+--check0:ワールド軸,0
+--dialog:scale,local scl=1;time,local time=0;
+local tx = obj.track0
+local ty = obj.track1
+local tz = obj.track2
+
+if (#gen_vertex.vertex==0) then
+	gen_vertex:Array_model()
+end
+
+gen_vertex:Deform_twist(tx,ty,tz,scl,time,obj.check0 and 1)
+
+--/////////////////////////////////////////////////////////////////////////////
+@Effect > Pushapart
+--track0:Radius,0,5000,0
+--track1:Strength,-300,300,0
+--track2:Alpha,0,500,0
+--track3:Color,0,500,0
+--dialog:Pushlayer,local layer={0};color/col,local p_col=0xffffff;effect[name],
+--check0:attract,0
+local function Gl(l)
+	if l==0 then l=obj.layer end
+	l = ("layer"..l)
+	if not obj.getvalue(l..".x") then return false end
+	return {obj.getvalue(l..".x"),obj.getvalue(l..".y"),obj.getvalue(l..".z")}
+end
+if not tostring(layer):find("table:") then layer = {layer} end
+local location = {}
+for i=1,#layer do
+	local loc = Gl(layer[i])
+	if loc then
+		table.insert(location,loc)
+	end
+end
+
+local radius = obj.track0
+local strength = obj.track1*0.01
+local attract = obj.check0 and 1 or 0
+local alpha_strength = obj.track2*0.01
+local color_strength = obj.track3*0.01
+if alpha_strength>1 then alpha_strength = alpha_strength*alpha_strength end
+if color_strength>1 then color_strength = color_strength*color_strength end
+local color = Vec3.scale({RGB(p_col)},1/255)
+if (#gen_vertex.vertex==0) then
+	gen_vertex:Array_model()
+end
+
+if gen_vertex.is_rotated==false then
+		gen_vertex:Rotate()
+end
+
+gen_vertex:Deform_pushapart(location,radius,strength,attract,alpha_strength,color,color_strength)
+
+-- local function (effect,param,strength,i)
+-- 	obj.effect(effect,param,loadstring([[strength*]]..i..))
+-- end
+
+--/////////////////////////////////////////////////////////////////////////////
+@Effect > Depth
+--track0:Focal,-2000,8000,0
+--track1:DOF,0,3000,300
+--track2:Fade,0.1,5000,1000
+--track3:Blur,0,100,0
+--check0:alpha,0
+--dialog:Colorstrength,local col_strg=0;└ far/col,local f_col=0x00000;└ near/col,local n_col=0xffffff;
+local V = Vec3 or require("Vec3")
+local focalpoint = obj.track0
+local startfade = obj.track1
+local vanish = obj.track2
+local near_startfade = startfade
+local near_vanish = vanish
+local f_rgb = V.scale({RGB(f_col)},1/255)
+local n_rgb = V.scale({RGB(n_col)},1/255)
+local alpha_strg = obj.check0 and 1 or 0
+col_strg = col_strg *0.01
+gen_vertex.blur = obj.track3
+if (#gen_vertex.vertex==0) then
+	gen_vertex:Array_model()
+end
+
+
+-- gen_vertex.vertex[i].depth = 頂点ごとのデプス値が入る
+-- gen_vertex:Depth(focalpoint,focusmode,startfade,vanish,near_startfade,near_vanish)
+local cam = gen_vertex.cam
+for i=1,#gen_vertex.vertex do
+	local d_rgb = f_rgb
+	local p = gen_vertex.vertex[i]
+	local d 	= (focusmode) and (cam.l+focalpoint) or (1024+focalpoint)
+	local plane = V.scale(cam.n,d)
+	local pv    = {p[1]+obj.x-cam.x, p[2]+obj.y-cam.y, p[3]+obj.z-cam.z}
+	local distance = V.dot(V.sub(pv,plane),cam.n)
+	local is_near = (distance<0)
+	if (is_near) then
+				startfade,vanish = near_startfade,near_vanish
+				d_rgb = n_rgb
+	end
+	local depth = math.abs(distance)-startfade
+	depth = depth<0 and 0 or depth
+	depth = depth>vanish and vanish or depth
+	local value = depth/vanish
+	gen_vertex.vertex[i].depth = value
+	local v_rgb = {p[4],p[5],p[6]}
+	v_rgb = V.lerp( Clamp(value*col_strg), v_rgb, d_rgb )
+	gen_vertex.vertex[i][4] = v_rgb[1]
+	gen_vertex.vertex[i][5] = v_rgb[2]
+	gen_vertex.vertex[i][6] = v_rgb[3]
+	gen_vertex.vertex[i][7] = Clamp( Lerp(alpha_strg,p[7], p[7]*(1-value) ) )
+	-- local dst = distance/vanish
+end
+
+--/////////////////////////////////////////////////////////////////////////////
+@Render > [Faces]
+--track0:Opaciy,0,100,100
+--track1:Diffuse,0,300,0
+--track2:Specular,0,300,0
+--track3:Dist,1,3000,200
+--dialog:pattern,local pat=0;ambient/col,ambcol=0x222222;shininess,local shininess=6;Vanish fade,vanishfade=50;normcolor/chk,local normcolor=0;Blend[0/12],local blend=0;
+--check0:ライトの認識,1;
+
+local vanishdist = obj.track3
+local vanishfade = vanishfade or 60
+local ambient_col = Vec3.scale({RGB(ambcol)} , 1/255)
+local diff_strength = obj.track1*0.01
+local spec_strength = obj.track2*0.01
+local shininess = shininess or 6
+local opacity = obj.track0*0.01
+-- local emissive
+
+-- シェーディングの設定
+shader = require("flat_shader")
+shader:init(vanishdist,vanishfade, ambient_col, diff_strength, spec_strength,0.1 + shininess)
+if not obj.check0 then
+	shader.light_num = 0
+end
+
+if #gen_vertex.model>=6 then gen_vertex.model = {} end
+-- vertexが空の場合はモーフ前
+if (#gen_vertex.vertex==0) then
+	gen_vertex:Array_model()
+end
+
+-- 頂点全体の回転
+if gen_vertex.is_rotated==false then
+	gen_vertex:Rotate()
+end
+
+-- シェーディングと面の描画
+obj.setoption("billboard",0)
+local v  = gen_vertex.vertex
+local index = gen_vertex.v_index
+local cache_rgba={}
+pat = math.max(1,pat)
+if (blend~=0) then
+	obj.setoption("blend",blend,"force")
+end
+if (opacity>0) then
+	-- ライトが設定されてない場合はシェーディングなし
+	if (shader.light_num == 0) then
+		obj.load("figure","四角形",0xffffff,1)
+		for i=1,#index,pat do
+			  obj.alpha = obj.track0*0.01
+				shader:Drawface0(v[ index[i][1] ],v[ index[i][2] ],v[ index[i][3] ],vanishdist,vanishfade)
+		end
+	else
+		obj.load("figure","四角形",0xffffff,1)
+		for i=1,#index,pat do
+				obj.alpha = obj.track0*0.01
+				cache_rgba[#cache_rgba+1] = shader:Drawface(v[ index[i][1] ],v[ index[i][2] ],v[ index[i][3] ],(normcolor==1))
+		end
+	end
+end
+
+obj.setoption("blend")
+if (opacity==0) then obj.alpha=0 end
+obj.setoption("draw_state",false)
+obj.alpha = 0
+
+--/////////////////////////////////////////////////////////////////////////////
+@Render > [Line+Dot]
+--track0:Opacity,0,100,100
+--track1:Width,0,10,0.5,0.01
+--track2:Prog,-100,100,0
+--track3:Dist,1,1200,50
+--dialog:LineMode[0/2],local linemode=0;mode2 maxnum,local maxnum=4;└ sortbyDist/chk,local dosort=0;FadeDistance,local vanishfade=50;ProgDelay,local delay=0;blend[0/12],local bl_l=0;DrawDots/chk,local drawdot=0;└ opacity,local ops=100;└ size,local size=10;└ blend[0/12],local bl_d=0;
+--chekc0:
+local minfade,mindist = 150,100
+obj.setoption("billboard",0)
+local Lerp=function(t,a,b) return t*(b-a)+a end
+local opacity = obj.track0*0.01
+local width = obj.track1
+local prog = obj.track2*0.01
+local vanishdist = obj.track3
+local delay = delay*0.01
+-- vertexが空の場合はモーフ前
+if (#gen_vertex.vertex==0) then
+	gen_vertex:Array_model()
+end
+
+-- 頂点全体の回転
+if gen_vertex.is_rotated==false then
+	gen_vertex:Rotate()
+end
+
+local shader = require("flat_shader")
+shader.cam = Cameraparam()
+local vertex  = gen_vertex.vertex
+local index = gen_vertex.v_index
+obj.load("figure","四角形",0xfffff,2)
+obj.pixeloption("type","rgb")
+obj.rx,obj.ry,obj.rz = 0,0,0
+obj.ox,obj.oy,obj.oz = 0,0,0
+obj.cx,obj.cy,obj.cz = 0,0,0
+
+local xn,yn,replicate = gen_vertex[1],gen_vertex[2],gen_vertex[3]
+if (linemode<2) then
+obj.setoption("blend",bl_l,"force")
+	for i=1,#index,2 do
+		local lineprog = Sequence(prog,delay,i-1,#index-1)
+		-- 縦
+		shader:Drawline(vertex[ index[i][1] ],vertex[ index[i][2] ],width, opacity,  vanishdist,vanishfade,10, 0,  lineprog)
+		if i%(yn*2)==yn*2-1 then
+			shader:Drawline(vertex[ index[i+1][3] ],vertex[ index[i+1][2] ],width, opacity,  vanishdist,vanishfade,10, 0,  lineprog)
+		end
+
+		-- 横
+		shader:Drawline(vertex[ index[i][2] ],vertex[ index[i][3] ],width, opacity,  vanishdist,vanishfade,10, 0,  lineprog)
+		if i%(xn*yn*2) < yn*2 then
+			shader:Drawline(vertex[ index[i][1] ],vertex[ index[i+1][3] ],width, opacity,  vanishdist,vanishfade,10, 0,  lineprog)
+		end
+
+		if (linemode==1) then
+			-- 斜め
+			shader:Drawline(vertex[ index[i][1] ],vertex[ index[i][3] ],width, opacity,  vanishdist,vanishfade,10, 0,  lineprog)
+		end
+	end
+end
+
+if (linemode==2) then
+	obj.setoption("blend",bl_l,"force")
+	for i=1,#vertex do
+		vertex[i].num = maxnum
+	end
+
+	local tmp = {}
+	local id={} for i=1,#vertex do id[i] = i end
+	vertex = Shuffle_tbl(vertex,seed)
+	for i=1,#vertex-1 do
+		local count = 0
+		for j=i+1,#vertex do
+				local len = Vec3.length(Vec3.sub(vertex[i],vertex[j]))
+				if len < vanishdist+vanishfade then
+					count = count+1
+					table.insert(tmp,{vertex[i],vertex[j],len})
+					if (count>=maxnum) then break end
+				end
+		end
+	end
+
+	if (dosort==1) then
+		table.sort(tmp,function(a,b) return a[3]<b[3] end)
+	end
+	for i=1,#tmp do
+		local lineprog = Sequence(prog,delay,i-1,#tmp-1)
+		shader:Drawline(tmp[i][1],tmp[i][2],width, opacity,  vanishdist,vanishfade,minfade, mindist,  lineprog)
+	end
+
+end
+
+if (drawdot==1) then
+	obj.setoption("blend",bl_d,"force")
+	-- 点の描画(仮表示)
+	obj.setoption("billboard",3)
+	local rx,ry,rz = obj.getvalue("rx"),obj.getvalue("ry"),obj.getvalue("rz")
+	local Efx = function(...) return end
+	if gen_vertex.blur then
+		Efx = function(...) obj.effect(...) end
+	end
+	local zoom = 1/1.5
+	local noi = gen_vertex.noise
+	for i=1,#gen_vertex.vertex do
+	local p = gen_vertex.vertex[i]
+	obj.load("figure","円", RGB(p[4]*255,p[5]*255,p[6]*255),size*1.5)
+	Efx("ぼかし","範囲",(gen_vertex.blur or 0) * (p.depth or 0))
+	obj.cx,obj.cy,obj.cz = 0,0,0
+	if gen_vertex.noise then
+		zoom = Lerp(gen_vertex.size_am ,zoom,(gen_vertex.noise[i][1]+1)*0.5)
+	end
+	if p[7] > 0.00001 then
+		obj.draw(p[1],p[2],p[3],zoom,p[7]*ops*0.01,-rx,-ry,-rz)
+	end
+	end
+end
+obj.setoption("blend")
+obj.setoption("draw_state",false)
+obj.alpha = 0
+
+--/////////////////////////////////////////////////////////////////////////////
+@Light > Createlight
+--track0:intensity,0,300,100
+--track1:radius,0,5000,100
+--track2:falloff,0,8000,1200
+--dialog:color/col,local col=0xffffff;
+--check0:ライト削除,0;
+local intensity = obj.track0 *0.01
+local radius = obj.track1
+local falloff_dist = obj.track2
+LightObject = LightObject or {}
+if obj.check0 then
+	LightObject[obj.layer] = {}
+else
+	Createlight(nil,col,intensity,radius,falloff_dist,nil,nil)
+end

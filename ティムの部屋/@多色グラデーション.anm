@@ -1,0 +1,76 @@
+@多色グラデーション
+--track0:幅,0,5000,100
+--track1:中心X,-20000,20000,0
+--track2:中心Y,-20000,20000,0
+--track3:表示,0,1,0
+--dialog:色1,col1="0x00ff00"; 色2,col2="0xffff00"; 色3,col3="0xff0000"; 色4,col4="0x0000ff"; 色5,col5=""; 色6,col6=""; 色7,col7=""; 色8,col8=""; ガイド半径,size=100; ガイド色,colG="0xffffff";
+
+if obj.track3==1 then
+
+  obj.load("figure","円",colG,size)
+  obj.effect("縁取り")
+
+  N=obj.getoption("section_num")+1
+  if N>8 then N=8 end
+  for i=1,N-1 do
+    xx=obj.getvalue("x",0,i-1)-obj.getvalue("x")
+    yy=obj.getvalue("y",0,i-1)-obj.getvalue("y")
+    obj.drawpoly(xx-size/2,yy-size/2,0, xx+size/2,yy-size/2,0, xx+size/2,yy+size/2,0, xx-size/2,yy+size/2,0, 0,0, obj.w,0, obj.w,obj.h, 0,obj.h)
+  end
+  xx=obj.getvalue("x",0,-1)-obj.getvalue("x")
+  yy=obj.getvalue("y",0,-1)-obj.getvalue("y")
+  obj.drawpoly(xx-size/2,yy-size/2,0, xx+size/2,yy-size/2,0, xx+size/2,yy+size/2,0, xx-size/2,yy+size/2,0, 0,0, obj.w,0, obj.w,obj.h, 0,obj.h)
+
+
+
+
+else
+
+  obj.setoption("focus_mode","fixed_size")
+  cenX={}
+  cenY={}
+  cc={col1,col2,col3,col4,col5,col6,col7,col8,col9,col10}
+  haba=obj.track0
+  sox=obj.track1
+  soy=obj.track2
+  N=obj.getoption("section_num")+1
+  if N>8 then N=8 end
+  for i=1,N-1 do
+    cenX[i]=obj.getvalue("x",0,i-1)+sox
+    cenY[i]=obj.getvalue("y",0,i-1)+soy
+  end
+  cenX[N]=obj.getvalue("x",0,-1)+sox
+  cenY[N]=obj.getvalue("y",0,-1)+soy
+
+  for i=1,N do
+
+  if hantei==1 then
+    cenX[i]=cenX[i]+kaX[i]
+    cenY[i]=cenY[i]+kaY[i]
+    haba2=haba+kaS[i]
+  else
+    haba2=haba
+  end
+    obj.effect("グラデーション","no_color2",1,"color",cc[i],"中心X",cenX[i],"中心Y",cenY[i],"幅",haba2,"type",1)
+  end
+  obj.ox=obj.ox-obj.getvalue("x")+sox
+  obj.oy=obj.oy-obj.getvalue("y")+soy
+  hantei=0
+end
+
+@多色グラデーション拡張
+--track0:番号,1,8,1
+--track1:幅,-5000,5000,0
+--track2:中心X,-20000,20000,0
+--track3:中心Y,-20000,20000,0
+
+  if hantei==nil or hantei==0 then
+    kaX={0,0,0,0,0,0,0,0}
+    kaY={0,0,0,0,0,0,0,0}
+    kaS={0,0,0,0,0,0,0,0}
+  end
+  ban=math.floor(obj.track0)
+  kaS[ban]=obj.track1
+  kaX[ban]=obj.track2
+  kaY[ban]=obj.track3
+  hantei=1

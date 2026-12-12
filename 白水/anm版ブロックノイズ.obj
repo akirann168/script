@@ -1,0 +1,53 @@
+--track0:しきい値,0,100,80
+--track1:変化(ms),0,5000,100
+--track2:個別,0,1,0,1
+--track3:ずれ%指定,0,1,0,1
+--dialog:表示個数,local kazu={5,15};Xサイズ,local xsize={300,500};Yサイズ,local ysize={10,100};Xずれ,local xzure={-30,30};Yずれ,local yzure={-30,30};
+
+local a = math.floor(obj.time/obj.track1*1000)
+local rand = obj.rand(0,100,1,a)
+local hikaku = obj.rand(0,100,1+rand,a)
+local sikii = obj.track0
+if (kazu[2]==nil) then		--【おまけ】配列に入れられた各値は1つだけを入力すると、
+	kazu[2] = kazu[1]	--ランダムにならずその値に固定されます。
+end				--同じ値を2回入力すれば良いだけなので別にいらない機能です。
+if (xsize[2]==nil) then
+	xsize[2] = xsize[1]
+end
+if (ysize[2]==nil) then
+	ysize[2] = ysize[1]
+end
+if (xzure[2]==nil) then
+	xzure[2] = xzure[1]
+end
+if (yzure[2]==nil) then
+	yzure[2] = yzure[1]
+end
+
+if (obj.track2 == 0) then
+	obj.setoption("drawtarget","tempbuffer",obj.screen_w,obj.screen_h)
+end
+if (sikii < hikaku) then
+	local kazu = obj.rand(kazu[1],kazu[2],2+rand,a)
+	for i = 1,kazu do
+		local xsize = obj.rand(xsize[1],xsize[2],3+i+rand,a)
+		local ysize = obj.rand(ysize[1],ysize[2],4+i+rand,a)
+		local x = obj.rand(0,obj.screen_w,5+i+rand,a)
+		local y = obj.rand(0,obj.screen_h,6+i+rand,a)
+		if (obj.track3 == 0) then
+			ox = x + obj.rand(xzure[1],xzure[2],7+i+rand,a)
+			oy = y + obj.rand(yzure[1],yzure[2],8+i+rand,a)
+		else
+			ox = x + xsize * obj.rand(xzure[1],xzure[2],7+i+rand,a)/100
+			oy = y + ysize * obj.rand(yzure[1],yzure[2],8+i+rand,a)/100
+		end
+		obj.load("framebuffer",x,y,xsize,ysize)
+		if (obj.track2 == 1) then
+			obj.effect()
+		end
+		obj.draw((xsize-obj.screen_w)/2+ox,(ysize-obj.screen_h)/2+oy)
+	end
+end
+if (obj.track2 == 0) then
+	obj.load("tempbuffer")
+end

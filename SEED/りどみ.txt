@@ -1,0 +1,17 @@
+レンズ補正のエフェクトだよ
+OpenCLがなくても動くようになったよ
+
+インストール
+    DLLとanmを同じフォルダに突っ込んでね
+    
+    Microsoft Visual C++ 再頒布可能パッケージが必須だから入れてない人は入れてね(直リン)
+    https://aka.ms/vs/17/release/VC_redist.x86.exe
+
+
+使い方
+    amountを+方向に増やすと樽型、-方向に減らすと糸巻き型のレンズ補正になるよ
+    AA(樽型)にチェックを入れると、樽型レンズ補正の時にアンチエイリアスがかかるよ
+    中心のアンカーを動かしたりXとYのトラックバーを操作するとレンズ補正の中心点が変わるよ
+
+Twitter : https://twitter.com/SEED264
+Source : https://github.com/SEED264/OpticsCompensation_s

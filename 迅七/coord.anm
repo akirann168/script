@@ -1,0 +1,105 @@
+--座標合わせ v1.2
+--track0:座標,0,8,4,1
+--check0:オブジェクト移動,0
+
+--上左	0
+--上中	1
+--上右	2
+
+--中左	3
+--中中	4
+--中右	5
+
+--下左	6
+--下中	7
+--下右	8
+----------------------------------------
+
+local z = obj.getvalue("zoom") * obj.zoom /100
+
+local w = ({obj.getpixel()})[1]
+local h = ({obj.getpixel()})[2]
+local x = w / 2
+local y = h / 2
+
+
+a = -1
+local xx = x * a
+local yy = y * a
+
+-- オブジェクト連動
+if (obj.check0) then
+	x2 = 0
+	y2 = 0
+	xx2 = 0
+	yy2 = 0
+--オブジェクト 非連動
+else
+	x2 = x * z
+	y2 = y * z
+	xx2 = xx * z
+	yy2 = yy * z
+end
+
+----------------------------------------
+
+-- 下揃え
+if (obj.track0 == 0) then
+-- 上左
+	obj.cx = xx
+	obj.ox = xx2
+	obj.cy = yy
+	obj.oy = yy2
+elseif (obj.track0 == 1) then
+-- 上中
+	obj.cx = 0
+	obj.ox = 0
+	obj.cy = yy
+	obj.oy = yy2
+elseif (obj.track0 == 2) then
+-- 上右
+	obj.cx = x
+	obj.ox = x2
+	obj.cy = yy
+	obj.oy = yy2
+
+-- 中央揃え
+elseif (obj.track0 == 3) then
+-- 中左
+	obj.cx = xx
+	obj.ox = xx2
+	obj.cy = 0
+	obj.oy = 0
+elseif (obj.track0 == 4) then
+-- 中中
+	obj.cx = 0
+	obj.ox = 0
+	obj.cy = 0
+	obj.oy = 0
+elseif (obj.track0 == 5) then
+-- 中右
+	obj.cx = x
+	obj.ox = x2
+	obj.cy = 0
+	obj.oy = 0
+
+-- 上揃え
+elseif (obj.track0 == 6) then
+-- 下左
+	obj.cx = xx
+	obj.ox = xx2
+	obj.cy = y
+	obj.oy = y2
+elseif (obj.track0 == 7) then
+-- 下中
+	obj.cx = 0
+	obj.ox = 0
+	obj.cy = y
+	obj.oy = y2
+elseif (obj.track0 == 8) then
+-- 下右
+	obj.cx = x
+	obj.ox = x2
+	obj.cy = y
+	obj.oy = y2
+end

@@ -1,0 +1,340 @@
+--track0:角度,-360,360,45
+--track1:進捗,-100,100,0,0.01
+--track2:幅,0,100,100,0.01
+--track3:距離,-5000,5000,1000
+--check0:仮想バッファ,0
+--dialog:Fade/chk,fd=0;Fade(幅)/chk,fdw=0;分割数,nm=12;分割幅[min/max],local rndmm={10,200};進捗ｽﾞﾚ[0/100],local delay=0;Shuffle[0/3],local shuffle=0;Seed,seed=0;Easing.No,local ease=12;ﾗﾝﾀﾞﾑ移動傾向,local bias=0;移動方向角度,local d_angle=0;進捗(script),local ps=1;
+local fade = fd
+local fade_w = fdw
+local num = math.floor((nm or 12))
+local rot_rnd = 0
+local sin,cos,PI = math.sin,math.cos,math.pi
+local eps = 1e-08
+local rx,ry = obj.rx%360,obj.ry%360
+local rz = obj.track0%360
+local cosz,sinz = math.cos(math.rad(rz)),math.sin(math.rad(rz))
+
+local function Rotz(x,y) return (x*cosz - y*sinz),(x*sinz + y*cosz) end
+local function Rotz_(x,y,angle)
+    local cosz,sinz = math.cos(angle),math.sin(angle)
+    return (x*cosz - y*sinz),(x*sinz + y*cosz)
+end
+
+local function Lerp(t, a, b) return a + (b - a) * t end
+
+local function drawline(a,b,num,mode,pg,sub)
+    mode,sub,pg = mode or 0,sub or 1,pg or 1
+    local x,y,z
+    x=(b[1]-a[1])
+    y=(b[2]-a[2])
+    z=(b[3]-a[3])
+    if mode==1 then num=math.sqrt(x*x+y*y+z*z)/num end
+    local p=math.ceil(num-sub)*pg
+    for i=sub,p do
+        obj.draw(x/num*i,y/num*i,z/num*i,.4,1)
+    end
+end
+
+-- 線分と線分の交点座標
+local function on_2line(p1,p2, p3,p4)
+	local k = (p4[2]-p3[2])*(p4[1]-p1[1]) - (p4[1]-p3[1])*(p4[2]-p1[2])
+	local e = (p2[1]-p1[1])*(p4[2]-p1[2]) - (p2[2]-p1[2])*(p4[1]-p1[1])
+	local d = (p2[1]-p1[1])*(p4[2]-p3[2]) - (p2[2]-p1[2])*(p4[1]-p3[1])
+	local r = k/d
+	local m = e/d
+	if ( ( r >= 0 and r <= 1 ) and ( m >= 0 and m <= 1 ) ) then
+        return {
+            p1[1] + r*(p2[1]-p1[1]),
+            p1[2] + r*(p2[2]-p1[2])
+            --,p1[3] + r*(p2[3]-p1[3])
+        }
+    else
+    	return false
+    end
+end
+--[[
+local function length(a,b)
+	return math.sqrt((b[1]-a[1])*(b[1]-a[1]) + (b[2]-a[2])*(b[2]-a[2]))
+end
+
+local function on_line_rect(p0,p1,w,h)
+	w,h=w/2,h/2
+	local t,b,l,r
+	local tl,tr,bl,br={-w,-h},{w,-h},{-w,h},{w,h} -- 画像の頂点
+	t = on_2line(p0,p1,tl,tr)
+	b = on_2line(p0,p1,bl,br)
+	l = on_2line(p0,p1,tl,bl)
+	r = on_2line(p0,p1,tr,br)
+	if t then
+		if b then     -- 上下
+			return {"TB",t,b}
+		elseif l then -- 上左
+			return {"TL",t,l,tl}
+		elseif r then -- 上右
+			return {"TR",t,r,tr}
+		end
+	elseif b then
+		if l then     -- 下左
+			return {"BL",b,l,bl}
+		elseif r then -- 下右
+			return {"BR",b,r,br}
+		end
+	elseif l then     -- 左右
+		return {"LR",l,r}
+	else
+		-- 接点がなければ線分中心点との距離で一番近い画像頂点を選択
+		local v = { (p1[1]-p0[1])*0.5, (p1[2]-p0[2])*0.5 }
+		local mod = {
+			{ length(tl,v),tl},
+			{ length(tr,v),tr},
+			{ length(bl,v),bl},
+			{ length(br,v),br}
+		}
+		table.sort(mod,function(a,b) return a[1]<b[1] end )
+		return {"false",mod[1][2]}
+	end
+end
+]]
+local function Shuffle_tbl(tbl,seed,count)
+    local count = count or (#tbl)
+    count = math.min(#tbl,count)
+    math.randomseed(seed or 0)
+    local j
+    for i = count,2,-1 do
+        j = math.random(i)
+        tbl[i], tbl[j] = tbl[j], tbl[i]
+    end
+    return tbl
+end
+
+-- iの範囲は 0 ~ num-1
+local function Sequence(t,delay,num,i)
+    if (t < 0) then t,i = -t,num-i end
+    if delay==0 then return t end
+    local life = 1+(delay*(num))
+    return math.max(0,math.min(1,t*life-delay*i))
+end
+
+local function Rand_np(seed)
+    math.randomseed(seed)
+    return math.random(1,2)==1 and 1 or 0
+end
+
+-- rikky_moduleがあればobj.copybufferの代わりに使用
+local Cacheimg
+if (package.loaded.rikky_module) then
+    Cacheimg = function(mode,id) rikky_module.image(mode,id) end
+else
+    local _,f = pcall(require,"rikky_module")
+    if (_) then
+        Cacheimg = function(mode,id) f.image(mode,id) end
+    else
+        Cacheimg = function(mode,id)
+            if mode:lower():find("w") then
+                obj.copybuffer("cache:"..id,"obj")
+            elseif mode:lower():find("r") then
+                obj.copybuffer("obj","cache:"..id)
+            end
+        end
+    end
+end
+
+-- package.loaded.easing=nil
+-- 関数
+local function Tween(t) return t end
+if (ease~=0) then
+    -- easing.luaがすでにロードされているかチェック
+    -- あればEにeasingがコピーされる
+    local E = package.loaded.easing
+    -- ロードされていなければpcallを使ってrequireを実行。
+    -- pcallでrequireをするとモジュールが存在しない場合であっても
+    -- エラーではなくfalseとエラーメッセージの文字列 の二つを返すのでスクリプトが中断されない
+    if not (E) then
+        E = pcall(require,"easing")
+        -- easing.luaが無い場合は E=false
+        -- easing.luaが見つかった場合は Eにtrueが入ってしまうが
+        -- 次のフレームでEにpackage.loaded.easingが入るのでよしとする
+    end
+    if (E) then
+        if not tostring(ease):find("[iol]") then
+            local ez = {
+            "linear",                                                   -- 1
+            "inSine","outSine","inOutSine","outInSine",                 -- 2,3,4,5
+            "inQuad","outQuad","inOutQuad","outInQuad",                 -- 6,7,8,9
+            "inCubic","outCubic","inOutCubic","outInCubic",             -- 10,11,12,13
+            "inQuart","outQuart","inOutQuart","outInQuart",             -- 15,16,17,18
+            "inQuint","outQuint","inOutQuint","outInQuint",             -- 19,20,21,22
+            "inExpo","outExpo","inOutExpo","outInExpo",                 -- 23,24,25,26
+            "inCirc","outCirc","inOutCirc","outInCirc",                 -- 27,28,29,30
+            "inElastic","outElastic","inOutElastic","outInElastic",     -- 31,32,33,34
+            "inBack","outBack","inOutBack","outInBack",                 -- 36,37,38,39
+            "inBounce","outBounce","inOutBounce","outInBounce"          -- 40,41,42,43
+            }
+            ease = ez[tonumber(ease)]
+        end
+        Tween = function(t,ease) return E[ease](t,0,1,1) end
+        obj.ease = function(ease,t,t0,t1,v0,v1, s,a,p)
+            if (t0<t1) then
+                t=math.max(t0,math.min(t,t1))
+            else
+                t=math.max(t1,math.min(t,t0))
+            end
+            return E[ease]((t-t0),v0,(v1-v0),(t1-t0),s,a,p)
+        end
+    else
+        -- easeinout
+        ease = math.min(5,tonumber(ease))
+        Tween = function(t,ease) return math.pow(t*t*(3-2*t),ease) end
+    end
+end
+
+local progress = obj.track1*0.01 * math.min(1,(ps or 1))
+
+local width = obj.track2*0.01 /2
+local delay = delay*0.01 
+local distance = obj.track3
+local usetmp = obj.check0
+local offset_slice = delay * obj.w
+if (progress<0) then distance = -distance end
+local W,H = obj.getpixel()
+local S = math.sqrt(W*W+H*H)
+local SS = S * math.sqrt(2)
+local zoom = obj.getvalue("zoom")*0.01
+if (usetmp) then zoom = 1 end
+local HS = SS/2*zoom
+Cacheimg("w+","org") -- オリジナル画像を保存
+obj.setoption("dst","tmp",SS+SS%2,SS+SS%2) -- uv用,角度にかかわらず切り取れるサイズを確保(tenuki)
+obj.draw()
+obj.rz = 0
+-- obj.drawpoly(-S/2,-S/2,0,S/2,-S/2,0,S/2,S/2,0,-S/2,S/2,0, 0,0, 0,0 ,0,0 ,0,0, .2)
+-- obj.drawpoly(-SS/2,-SS/2,0,SS/2,-SS/2,0,SS/2,SS/2,0,-SS/2,SS/2,0, 109,109, 109,109 ,109,109 ,109,109, .3)
+obj.copybuffer("obj","tmp")
+Cacheimg("w+","ext") -- 切り取り用に拡張された画像
+obj.setoption("dst","frm")
+local slice = {0}
+local div = {}
+local s = 0
+rndmm = rndmm or {10,220}
+--[[
+local count=1
+while (s<=S) do
+    div[count]=dv
+    count=count+1
+    local dv = obj.rand(rndmm[1],rndmm[2],seed or 0,count)*S/num*.01
+    dv = math.min(S-s,dv)
+    if (count>num) then
+        slice[count]=S
+        div[count]=dv
+        break
+    end
+    s = s+dv
+    slice[count] = s
+end
+]]
+-- luaはwhileよりもfor文のほうが高速らしい。
+local dv = 0
+for count=2,num do
+    div[count] = dv
+    dv = obj.rand(rndmm[1], rndmm[2] or 200, seed or 0,count) * S/num*0.01
+    dv = math.min(S-s,dv)
+    s = s+dv
+    s = math.min(S,s)
+    slice[count] = s
+    if (count==num) then
+        if (s<S) then
+            slice[count]=S
+        end
+    end
+    if (s==S) then break end
+end
+
+local setindex = { __index={-S/2,-S/2, S/2,-S/2} }
+local t={}
+local uv={}
+local x, y  = Rotz(slice[1]-S/2,0)
+local x0,y0 = Rotz(slice[1]-S/2,-S/2)
+local x3,y3 = Rotz(slice[1]-S/2, S/2)
+x0,y0,x3,y3 = x0*zoom,y0*zoom,x3*zoom,y3*zoom
+t[1]={x0,y0,x3,y3}
+for i=2,#slice do
+    local x1,y1=Rotz(slice[i]-S/2,-S/2)
+    local x2,y2=Rotz(slice[i]-S/2, S/2)
+    x1,y1,x2,y2 = x1*zoom,y1*zoom,x2*zoom,y2*zoom
+    t[i]={x1,y1,x2,y2}
+    x0,y0,x3,y3 = x1,y1,x2,y2
+    -- uv[i] = on_line_rect({x1,y1},{x2,y2},W,H)
+    --drawline(line1[1],line1[2],10,1)
+end
+--最初と最後の線には接点が無いのは確定
+-- uv[1]={"false",{0,0},{0,0}}
+-- uv[#uv]={"false",{0,0},{0,0}}
+
+obj.setoption("antialias",1)
+local alphaboost=1.7
+local param = {obj.ox,obj.oy,obj.oz,obj.cx,obj.cy,obj.cz,obj.alpha,obj.zoom,obj.aspect}
+if (usetmp) then
+    if distance==0 then
+        obj.setoption("dst","tmp",W,H)
+    else
+        local dist = math.abs(distance*2)
+        local tw,th = math.min(obj.screen_w*zoom,W+dist), math.min(obj.screen_h*zoom,H+dist)
+        obj.setoption("dst","tmp",tw+tw%2,th+tw%2)
+    end
+    alphaboost=1.0
+    obj.setoption("blend","alpha_add2")
+end
+
+-- 進捗順のセット
+local index={}
+for i=1,#t do index[i]=i-1 end
+if (shuffle==1) then
+    index = Shuffle_tbl(index,seed,#index)
+elseif (shuffle==2) then
+    for i=1,#index do
+        index[i]=obj.rand(0,#index,seed,i)
+    end
+elseif (shuffle==3) then
+    for i=1,#index do
+        index[i] = math.abs(#index-(i)*2)
+    end
+end
+
+obj.rz=obj.getvalue("rz")
+local vx,vy = Rotz_(0,1,math.rad(rz + d_angle)) --線方向ベクトル(スライス移動)
+local vw,vh = Rotz_(1,0,math.rad(rz))           --横方向ベクトル(幅変化)
+for i=1,#t-1 do
+    local x0,y0,x3,y3 = unpack(t[i])
+    local x1,y1,x2,y2 = unpack(t[i+1])
+    local u0,v0,u1,v1,u2,v2,u3,v3 = x0,y0,x1,y1,x2,y2,x3,y3
+    local offset = Tween(Sequence(progress,delay,#index,index[i]),ease)
+    local rnd = obj.rand(-100,100,seed,i)*.01 --*Rand_np(i)
+    local direction = math.max(-1,math.min(1,rnd + bias*.01))
+    direction = direction * offset * distance*zoom
+    local alpha = alphaboost-(offset*fade)*alphaboost
+    local vxr,vyr = vx*direction, vy*direction
+    local xl,yl = x0-x1,y0-y1
+    local l = math.sqrt(xl*xl+yl*yl) * 0.5
+    local vwr,vhr = vw*l,vh*l
+    vwr = vwr*width-vwr*(1-width)
+    vhr = vhr*width-vhr*(1-width)
+    vwr = vwr-vwr*(1-offset)*fade_w
+    vhr = vhr-vhr*(1-offset)*fade_w
+    obj.drawpoly(
+        x0+vxr-vwr,y0+vyr-vhr,0,
+        x1+vxr+vwr,y1+vyr+vhr,0,
+        x2+vxr+vwr,y2+vyr+vhr,0,
+        x3+vxr-vwr,y3+vyr-vhr,0,
+        u0+HS-vwr,v0+HS-vhr,
+        u1+HS+vwr,v1+HS+vhr,
+        u2+HS+vwr,v2+HS+vhr,
+        u3+HS-vwr,v3+HS-vhr,
+        alpha
+    )
+end
+if (usetmp) then
+    obj.copybuffer("obj","tmp")
+    obj.setoption("dst","frm")
+end
+
+Cacheimg("c","org")
+Cacheimg("c","ext")

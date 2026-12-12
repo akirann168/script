@@ -1,0 +1,341 @@
+@Aファイル選択
+--file:
+--check0:フォルダ内すべて取得,0
+
+obj.setoption("blend","force")
+
+if not string.find(tostring(filetable),"table:") then
+filetable={}
+end
+if obj.check0 then
+require("rikky_module")
+if file~=nil then
+local n=#file
+while(1) do
+if string.sub(file,n,n)=="\\" then
+file=string.sub(file,1,n)
+break
+else
+n=n-1
+end
+if n<=0 then
+break
+end
+end
+filetable=rikky_module.dir(file,".avi")
+local tmp=rikky_module.dir(file,".mp4")
+local tmp1=rikky_module.dir(file,".flv")
+n=#filetable
+for i=1,#tmp do
+filetable[n+i]=tmp[i]
+end
+n=#filetable
+for i=1,#tmp1 do
+filetable[n+i]=tmp1[i]
+end
+else
+filetable[1]=file
+end
+else
+filetable[#filetable+1]=file
+end
+
+@Bシームレス
+--track0:動画選択,1,30,1,1
+--track1:ﾀｲﾌﾟ変更,0,1,0,1
+--track2:ﾌｪｰﾄﾞ時間,0.01,10,1,0.01
+--track3:再生位置%,0,1000,0,0.01
+--check0:順番確認,0
+--dialog:サイズ横縦,local screen={1280,720};サイズを合わせる/chk,local size=0;ぼかし最大値,local bo=0;方向ブラー最大値,local br=0;ブラー方向,local brd=0;放射ブラー最大値,local hb=0;輝度反転/chk,local lu=0;発光,local fl=0;輝度ワイプ,local lw=0;暗い所から透過/chk,local ktk=0;エッジ抽出,local edge=0;色ずれ最大値,local iz=0;ずれ方向,local izd=0;合成ﾓｰﾄﾞ0~13,local bl=0;ｱﾙﾌｧﾁｬﾝﾈﾙ/chk,local alpha=0;
+
+if not string.find(tostring(filetable),"table:") then
+filetable={}
+end
+local n=#filetable
+local time={}
+local movie={}
+local ttt=obj.track1
+local playtime
+local fadet
+if ttt==0 then
+fadet=obj.track2
+playtime=obj.track3*0.001
+else
+playtime={}
+fadet={}
+end
+local total=obj.totaltime
+if screen==nil then
+screen={1280,720}
+end
+if not string.find(tostring(screen),"table:") then
+local p=screen
+screen={p,p}
+end
+local sw=screen[1]
+local sh=screen[2]
+local w=sw*0.5
+local h=sh*0.5
+if bo==nil then
+bo=0
+end
+if bo<0 then
+bo=0
+end
+if br==nil then
+br=0
+end
+if br<0 then
+br=0
+end
+if brd==nil then
+brd=0
+end
+if hb==nil then
+hb=0
+end
+if hb<0 then
+hb=0
+end
+if fl==nil then
+fl=0
+end
+if fl<0 then
+fl=0
+end
+if lu==nil then
+lu=0
+end
+if lw==nil then
+lw=0
+end
+if lw<0 then
+lw=0
+end
+if edge==nil then
+edge=0
+end
+if edge<0 then
+edge=0
+end
+if iz==nil then
+iz=0
+end
+if iz<0 then
+iz=0
+end
+if izd==nil then
+izd=0
+end
+if bl==nil then
+bl=0
+end
+if bl<0 then
+bl=0
+elseif 13<bl then
+bl=0
+end
+time[1]=0
+local mm=math.floor(obj.getvalue(0,0,0))
+if n<mm then
+mm=n
+end
+movie[1]=mm
+if ttt==1 then
+fadet[1]=obj.getvalue(2,0,0)
+playtime[1]=obj.getvalue(3,0,0)*0.001
+end
+local i=1
+local j=2
+while(1) do
+if obj.getvalue("time",0,i)==total then
+break
+else
+time[j]=obj.getvalue("time",0,i)
+local m=math.floor(obj.getvalue(0,0,i))
+if n<m then
+m=n
+end
+movie[j]=m
+if ttt==1 then
+fadet[j]=obj.getvalue(2,0,i)
+playtime[j]=obj.getvalue(3,0,i)*0.001
+end
+i=i+1
+j=j+1
+end
+end
+time[j]=total
+mm=obj.getvalue(0,0,-1)
+if n<mm then
+mm=n
+end
+movie[j]=mm
+if ttt==1 then
+fadet[j]=obj.getvalue(2,0,-1)
+playtime[j]=obj.getvalue(3,0,-1)
+end
+obj.setoption("dst","tmp",sw,sh)
+local t=obj.time
+for i=1,j-1 do
+if time[i]<=t and t<=time[i+1] then
+local m=movie[i]
+local fade
+if filetable[m]~=nil then
+if ttt==0 then
+obj.load(filetable[m],obj.load(filetable[m])*playtime+t,alpha)
+fade=fadet
+else
+obj.load(filetable[m],obj.load(filetable[m])*playtime[i]+t-time[i],alpha)
+fade=fadet[i]
+end
+end
+if size==1 then
+obj.drawpoly(-w,-h,0,w,-h,0,w,h,0,-w,h,0)
+else
+obj.draw()
+end
+if t-time[i]<fade then
+local fadep=(t-time[i])/fade
+if time[i+1]<time[i]+fade then
+fadep=(t-time[i])/(time[i+1]-time[i])
+end
+if filetable[movie[i-1]]~=nil then
+if ttt==0 then
+obj.load(filetable[movie[i-1]],obj.load(filetable[i-1])*playtime+t,alpha)
+else
+obj.load(filetable[movie[i-1]],obj.load(filetable[movie[i-1]])*playtime[i-1]+t-time[i-1],alpha)
+end
+if size==1 then
+obj.effect("リサイズ","X",sw,"Y",sh,"ドット数でサイズ指定",1)
+end
+if bl==13 then
+obj.setoption("blend",obj.rand(1,12,i,n))
+else
+obj.setoption("blend",bl)
+end
+if bo~=0 then
+obj.effect("ぼかし","範囲",bo*fadep,"サイズ固定",1)
+end
+if br~=0 then
+obj.effect("方向ブラー","範囲",br*fadep,"角度",brd,"サイズ固定",1)
+end
+if hb~=0 then
+obj.effect("放射ブラー","範囲",hb*fadep,"サイズ固定",1)
+end
+if lu==1 then
+obj.effect("反転","輝度反転",1)
+end
+if lw~=0 then
+require("T_Color_Module")
+obj.copybuffer("cache:seam1","tmp")
+obj.setoption("dst","tmp",sw,sh)
+obj.draw()
+local T=100*fadep
+obj.effect("色調補正","ｺﾝﾄﾗｽﾄ",100+T,"彩度",100-T)
+obj.effect("単色化","color",0xffffff,"輝度を保持する",1)
+if ktk==1 then
+obj.effect("反転","輝度反転",1)
+end
+if T<50 then
+obj.effect("単色化","color",0x000000,"輝度を保持する",0,"強さ",100-2*T)
+else
+obj.effect("単色化","color",0xffffff,"輝度を保持する",0,"強さ",2*T-100)
+end
+local userdata,w,h=obj.getpixeldata()
+T_Color_Module.ShiftChannels(userdata,w,h,1,1,2,3)
+obj.putpixeldata(userdata)
+  obj.effect("ぼかし","範囲",lw,"サイズ固定",1)
+obj.setoption("blend","alpha_sub")
+obj.draw()
+obj.copybuffer("cache:seam2","tmp")
+obj.setoption("dst","tmp",sw,sh)
+if bl==13 then
+obj.setoption("blend",obj.rand(1,12,i,n))
+else
+obj.setoption("blend",bl)
+end
+obj.copybuffer("obj","cache:seam1")
+obj.draw()
+obj.copybuffer("obj","cache:seam2")
+end
+if fl~=0 then
+obj.effect("色調補正","明るさ",100+50*fadep,"ｺﾝﾄﾗｽﾄ",100+100*fadep)
+obj.effect("発光","強さ",fl)
+end
+if edge~=0 then
+obj.copybuffer("cache:seam1","tmp")
+obj.setoption("dst","tmp",sw,sh)
+obj.draw(0,0,0,1,1-fadep*2.5)
+obj.effect("エッジ抽出","強さ",edge+100)
+if fadep<0.3 then
+obj.draw(0,0,0,1,fadep/0.3)
+else
+obj.draw(0,0,0,1,1-(fadep-0.3)/0.7)
+end
+obj.copybuffer("cache:seam2","tmp")
+obj.setoption("dst","tmp",sw,sh)
+obj.copybuffer("obj","cache:seam1")
+obj.draw()
+obj.copybuffer("obj","cache:seam2")
+end
+if iz~=0 then
+obj.draw(0,0,0,1,0.5*(1-fadep))
+obj.effect("色ずれ","ずれ幅",iz*fadep,"角度",izd)
+end
+obj.draw(0,0,0,1,1-fadep)
+if bl~=0 then
+if ttt==0 then
+obj.load(filetable[movie[i-1]],obj.load(filetable[m-1])*playtime+t,alpha)
+else
+obj.load(filetable[movie[i-1]],obj.load(filetable[movie[i-1]])*playtime[i-1]+t-time[i-1],alpha)
+end
+if size==1 then
+obj.effect("リサイズ","X",sw,"Y",sh,"ドット数でサイズ指定",1)
+end
+obj.setoption("blend",0)
+fadep=(t-time[i])/fade
+if time[i+1]<time[i]+fade then
+fadep=(t-time[i])/(time[i+1]-time[i])
+end
+obj.draw(0,0,0,1,1-fadep*5)
+end
+end
+end
+end
+end
+if obj.check0 then
+local n=#filetable
+local hs=sh/n
+if 40<hs then
+obj.setfont("",40,4)
+else
+obj.setfont("",hs,4)
+end
+for i=1,#filetable do
+local s=filetable[i]
+local sn=#s
+while(1) do
+if string.sub(s,sn,sn)=="\\" then
+s=string.sub(s,sn+1,#s)
+sn=#s
+while(1) do
+if string.sub(s,sn,sn)=="." then
+s=string.sub(s,1,sn-1)
+break
+else
+sn=sn-1
+end
+end
+break
+else
+sn=sn-1
+end
+end
+obj.load("text",i..";"..s)
+obj.draw(0,-sh*0.5-hs*0.5+i*hs)
+end
+end
+obj.setoption("blend",0)
+obj.load("tempbuffer")
+filetable=nil

@@ -1,0 +1,114 @@
+@お絵かきマスクver3
+--track0:時間ms,0,10000,1000
+--track1:透明度[%],0,100,0
+--track2:ぼかし範囲,0,300,0
+--track3:サイズ,0,2000,10,1
+--dialog:頂点数,num=3;マスク形状/fig,fig="円";補助非表示/chk,check0=0;粗さ(>0),ar=5;透明度反転/chk,check1=0;X,X="0";Y,Y="0";オフセット時間ms,offtime=0;pos,pos={-100,0,0,0,100,0};
+
+t=obj.track0/1000
+alp=obj.track1
+br=obj.track2
+size=obj.track3
+cx={}
+cy={}
+if(ar>0)then
+dl=ar
+else
+dl=1
+end
+
+
+TIME=obj.time-offtime/1000
+
+--セットアンカーの設定-------------------------------
+if(check0==0)then
+obj.setanchor("pos",num,"line");
+end
+
+for i=0,num-1 do
+	pos[i*2+1]=pos[i*2+1]+X
+	pos[i*2+2]=pos[i*2+2]+Y
+	cx[i] = pos[i*2+1]
+	cy[i] = pos[i*2+2]
+end
+
+if(check0==0)then
+obj.setanchor("pos",num,"line");
+end
+-----------------------------------------------------
+--設定(パクリなのでよく分からない)--
+obj.copybuffer("tmp","obj")
+obj.alpha=0
+obj.setoption("dst","tmp")
+obj.setoption("blend","alpha_sub")
+obj.effect()
+--------------------------------------------------
+w,h=obj.w/2 ,obj.h/2
+
+--総長さの計算--
+L=0
+for i=0,num-2 do
+	L=L+math.sqrt((cx[i+1]-cx[i])*(cx[i+1]-cx[i])+(cy[i+1]-cy[i])*(cy[i+1]-cy[i]))
+end
+----------------
+
+if(TIME>0)then------///////////////////////////
+
+Lt=L/t
+Ln=Lt*(TIME)
+
+--------------------------------
+L=0
+tmpL=0
+Li1=0
+Li=0
+l=0
+flag=0
+--頂点の描画--
+obj.load("figure",fig,0xffffff,obj.track3*2+2)
+obj.effect("ぼかし","範囲",br)
+obj.alpha=al
+for i=0,num-2 do---*************************
+
+if i<num-1 then
+--ごちゃごちゃな角度
+	sita=math.pi/2+math.atan2((cx[i+1]-cx[i]),(cy[i+1]-cy[i]))
+	sita2=-sita+math.pi
+	Li1=math.sqrt((cx[i+1]-cx[i])*(cx[i+1]-cx[i])+(cy[i+1]-cy[i])*(cy[i+1]-cy[i]))
+	L=L+Li1
+end
+
+if tmpL<Ln then
+	l=0
+	NL=Li1/dl
+	for j=0,NL do
+
+		if((tmpL+l)<Ln)then
+			x0=cx[i]+l*math.cos(sita2)
+			y0=cy[i]+l*math.sin(sita2)
+
+			obj.draw(x0,y0,0,1,1-alp/100)
+		elseif(flag==0)then--終点は個別で描画
+		flag=1
+			xt=cx[i]+(Ln-tmpL)*math.cos(sita2)
+			yt=cy[i]+(Ln-tmpL)*math.sin(sita2)
+			obj.draw(xt,yt,0,1,1-alp/100)	
+		end
+		l=l+dl
+	end
+end
+
+Li=Li1
+tmpL=L
+end----------****************************
+
+end----------////////////////////////////
+
+-------------------------------------------
+obj.load("tempbuffer")
+
+if(check1==1)then
+	obj.effect("反転","透明度反転",1)
+end
+
+obj.effect()

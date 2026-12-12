@@ -1,0 +1,635 @@
+@n次ベジェ曲線
+--track0:先頭,0,1000,0,1
+--track1:線にする,0,1,0,1
+--track2:長さ,0,1000,1000,1
+--track3:次数,3,10,3,1
+--dialog:座標,pos={};間隔,Space=1;進行方向に回転/chk,isDR=0;進行方向回転量,DRR=0
+--check0:ガイド表示,0
+local Head=obj.track0/1000
+local Length=obj.track2
+local isLine=obj.track1
+local isHelp=obj.check0
+--
+function Fokan(TI,P0X,P0Y,P1X,P1Y)
+    --https://postd.cc/bezier-curves/
+    return (1-TI)*P0X+TI*P1X,(1-TI)*P0Y+TI*P1Y
+end
+--
+local Ji=obj.track3
+local beX={}
+local beY={}
+local beC,San,tbc,tb2c
+--
+if(obj.getinfo("saving"))then
+    isHelp=false
+end
+--
+obj.setanchor("pos",Ji+1)
+obj.setoption("drawtarget","tempbuffer",obj.screen_w,obj.screen_h)
+local iii
+local start,starti,endi,T
+local len,len2,beX_L,beY_L
+local Te
+local len2_2,iii_2,T_2,rrr,beX_2,beY_2
+--長さを調べる
+len=0
+for iii=0,1000 do
+    T=iii/1000
+    for beC=1,Ji do
+        San=beC*2-1
+        beX[beC],beY[beC]=Fokan(T,pos[San],pos[San+1],pos[San+2],pos[San+3])
+    end
+    for tbc=1,Ji-1 do
+        for tb2c=1,Ji-tbc do
+            beX[tb2c],beY[tb2c]=Fokan(T,beX[tb2c],beY[tb2c],beX[tb2c+1],beY[tb2c+1])
+        end
+    end
+
+    --obj.draw(beX[1],beY[1])
+    if iii~=0 then
+        len=len+math.sqrt((beX[1]-beX_L)^2+(beY[1]-beY_L)^2)
+    end
+    beX_L=beX[1]
+    beY_L=beY[1]
+end
+--debug_print(string.format("長さ:%d",len))
+--ここまで
+beX={}
+beY={}
+beX_L=0
+beY_L=0
+len2=0
+if(isLine==1)then
+    Te=5
+    starti=(len*Te/(1000*Te))*(Head*1000*Te)-(len*Te/(1000*Te))*(Length*Te)
+    starti=math.max(starti,0)
+    endi=(len*Te/(1000*Te))*(Head*1000*Te)
+    for iii=starti,endi do
+        T=iii/(len*Te)
+        for beC=1,Ji do
+            San=beC*2-1
+            beX[beC],beY[beC]=Fokan(T,pos[San],pos[San+1],pos[San+2],pos[San+3])
+        end
+        for tbc=1,Ji-1 do
+            for tb2c=1,Ji-tbc do
+                beX[tb2c],beY[tb2c]=Fokan(T,beX[tb2c],beY[tb2c],beX[tb2c+1],beY[tb2c+1])
+            end
+        end
+
+        obj.setoption("drawtarget","tempbuffer")
+        if iii~=0 then
+            len2=len2+math.sqrt((beX[1]-beX_L)^2+(beY[1]-beY_L)^2)
+        end
+        if len2>=Space then
+            obj.draw(beX[1],beY[1])
+            len2=0
+        end
+        beX_L=beX[1]
+        beY_L=beY[1]
+        
+    end
+    --[[
+    start=0
+    starti=Head*1000-Length
+    starti=math.max(starti,0)
+    endi=1000
+    endi=Head*1000
+    for iii=starti,endi do
+        T=iii/1000
+        for beC=1,Ji do
+            San=beC*2-1
+            beX[beC],beY[beC]=Fokan(T,pos[San],pos[San+1],pos[San+2],pos[San+3])
+        end
+        for tbc=1,Ji-1 do
+            for tb2c=1,Ji-tbc do
+                beX[tb2c],beY[tb2c]=Fokan(T,beX[tb2c],beY[tb2c],beX[tb2c+1],beY[tb2c+1])
+            end
+        end
+
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(beX[1],beY[1])
+    end
+    ]]--
+else
+    Te=1
+    starti=0
+    endi=len*Te+1   --lenが四捨五入されているから+1しとく
+    len2=0
+    for iii=starti,endi do
+        T=iii/(len*Te)
+        for beC=1,Ji do
+            San=beC*2-1
+            beX[beC],beY[beC]=Fokan(T,pos[San],pos[San+1],pos[San+2],pos[San+3])
+        end
+        for tbc=1,Ji-1 do
+            for tb2c=1,Ji-tbc do
+                beX[tb2c],beY[tb2c]=Fokan(T,beX[tb2c],beY[tb2c],beX[tb2c+1],beY[tb2c+1])
+            end
+        end
+
+        if iii~=0 then
+            len2=len2+math.sqrt((beX[1]-beX_L)^2+(beY[1]-beY_L)^2)
+        end
+        --debug_print(len2)
+        --debug_print((len/(1000*Te))*Head*1000*Te)
+        if len2>=(len/(1000*Te))*Head*1000*Te then  --長さが等間隔になるTのときに描画
+            obj.setoption("drawtarget","tempbuffer")
+            if isDR==1 then
+                if Head==0 then
+                    Te=1
+                    len2_2=0
+                    beX_2=0
+                    beY_2=0
+                    --この中のbeXは別のものを使ったほうが良い?
+                    for iii_2=0,len*Te+1 do
+                        T_2=iii_2/(len*Te)
+                        for beC=1,Ji do
+                            San=beC*2-1
+                            beX[beC],beY[beC]=Fokan(T_2,pos[San],pos[San+1],pos[San+2],pos[San+3])
+                        end
+                        for tbc=1,Ji-1 do
+                            for tb2c=1,Ji-tbc do
+                                beX[tb2c],beY[tb2c]=Fokan(T_2,beX[tb2c],beY[tb2c],beX[tb2c+1],beY[tb2c+1])
+                            end
+                        end
+                        if iii_2~=0 then
+                            len2_2=len2_2+math.sqrt((beX[1]-beX_2)^2+(beY[1]-beY_2)^2)
+                        end
+                        --debug_print((len/(1000*Te))*(Head+0.001)*1000*Te)
+                        if len2_2>=(len/(1000*Te))*(0.001)*1000*Te then
+                            rrr=math.deg(math.atan2(beY[1]-beY_2,beX[1]-beX_2))
+                            break
+                        end
+                        beX_2=beX[1]
+                        beY_2=beY[1]
+                    end
+                else
+                    rrr=math.deg(math.atan2(beY[1]-beY_L,beX[1]-beX_L))--ごまかしてる(be{X|Y}_Lでは精密な値ではない)
+                end
+
+                --debug_print(math.deg(math.atan((beY[1]-beY_L)/(beX[1]-beX_L))))
+                -- -(-90-math.deg(math.atan((beY[1]-beY_L)/(beX[1]-beX_L))))
+                -- 360-math.deg(math.atan((beY[1]-beY_L)/(beX[1]-beX_L)))
+                --[[
+                if math.deg(math.atan((beY[1]-beY_L)/(beX[1]-beX_L)))<0 then
+                    rrr=180+math.deg(math.atan((beY[1]-beY_L)/(beX[1]-beX_L)))
+                else
+                    rrr=math.deg(math.atan((beY[1]-beY_L)/(beX[1]-beX_L)))
+                end
+                ]]--
+                ---debug_print(rrr)
+                obj.draw(beX[1],beY[1],0,1,1,0,0,DRR+rrr)
+            else
+                obj.draw(beX[1],beY[1])
+            end
+            break
+        end
+        beX_L=beX[1]
+        beY_L=beY[1]
+        
+    end
+    ----------
+
+    --[[
+    --posを束ね、be{x|y}に変換
+    for beC=1,Ji do
+        San=beC*2-1
+        beX[beC],beY[beC]=Fokan(Head,pos[San],pos[San+1],pos[San+2],pos[San+3])
+    end
+    --be{x|y}をさらに束ねる
+    for tbc=1,Ji-1 do--束ねカウント
+        for tb2c=1,Ji-tbc do
+            beX[tb2c],beY[tb2c]=Fokan(Head,beX[tb2c],beY[tb2c],beX[tb2c+1],beY[tb2c+1])
+        end
+    end
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw(beX[1],beY[1])
+    --ここまで
+    ]]--
+end
+if(isHelp)then
+    local HC=0x2ca9e1    --HelpColor  天色
+    local HSC=0xa8e02d  --HelpStartColor  翡翠色
+    local HEC=0xe02da8  --HelpEndColor    躑躅色
+    local HLS=3  --HelpLineSize
+    local HHS=15  --HelpHandleSize
+    local lx,ly
+    local f,num
+    --ハンドルの線
+    if(Ji==3)then
+    obj.load("figure","四角形",HC,HLS)
+    for i=0,1000 do
+        lx,ly=Fokan(i/1000,pos[1],pos[2],pos[3],pos[4])
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(lx,ly)
+        lx,ly=Fokan(i/1000,pos[5],pos[6],pos[7],pos[8])
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(lx,ly)
+    end
+    end
+    --曲線
+    obj.load("figure","四角形",HC,HLS)
+    for iii=0,200 do
+        T=iii/200
+        for beC=1,Ji do
+            San=beC*2-1
+            beX[beC],beY[beC]=Fokan(T,pos[San],pos[San+1],pos[San+2],pos[San+3])
+        end
+        for tbc=1,Ji-1 do
+            for tb2c=1,Ji-tbc do
+                beX[tb2c],beY[tb2c]=Fokan(T,beX[tb2c],beY[tb2c],beX[tb2c+1],beY[tb2c+1])
+            end
+        end
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(beX[1],beY[1])
+    end
+    --開始/終了座標の点
+    obj.load("figure","四角形",HSC,HHS)
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw(pos[1],pos[2])
+    obj.load("figure","四角形",HEC,HHS)
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw(pos[2*Ji+1],pos[2*Ji+2])
+    --ハンドルの点
+    obj.load("figure","円",HC,HHS)
+    for f=1,Ji-1 do
+    num=1+f*2
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw(pos[num],pos[num+1])
+    end
+    --数字つけとく
+    obj.setfont("メイリオ",30,3)
+    for f=0,Ji do
+        num=1+f*2
+        obj.load("text",f+1)
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(pos[num]+15,pos[num+1]+15)
+    end
+    ---モードのガイド
+end
+
+obj.setoption("drawtarget","framebuffer")
+obj.load("tempbuffer")
+
+@一部が動くベジェ曲線
+--track0:いじる点,1,10,1,1
+--track1:いじる点x,-2000,2000,0,0.01
+--track2:いじる点y,-2000,2000,0,0.01
+--track3:次数,3,10,3,1
+--track4:始点x,-1000,1000,0,0.01
+--dialog:座標,pos={};しゃべる(0/1～),Talk=0;丸め,maru=50;BPM(BPM，幅),bpm={0,0};
+--check0:ガイド表示,0
+local Head=1
+local Length=1000
+local isLine=1
+local isHelp=obj.check0
+
+local pon=obj.track0
+local pox=obj.track1
+local poy=obj.track2
+--
+function Fokan(TI,P0X,P0Y,P1X,P1Y)
+    --https://postd.cc/bezier-curves/
+    return (1-TI)*P0X+TI*P1X,(1-TI)*P0Y+TI*P1Y
+end
+--
+if(obj.getinfo("saving"))then
+    isHelp=false
+end
+--
+local Ji=obj.track3
+local beX={}
+local beY={}
+local beC,San,tbc,tb2c
+local mmbpm,bfbpm
+--
+--
+pos[pon*2-1]=pox
+pos[pon*2]=poy
+obj.setanchor("pos",Ji+1)
+local buf={}
+obj.getaudio(buf,"audiobuffer","spectrum",32)
+obj.setoption("drawtarget","tempbuffer",obj.screen_w,obj.screen_h)
+if(Talk~=0)then
+    --debug_print(buf[Talk]/10)
+pos[pon*2]=pos[pon*2]-math.floor((buf[Talk]/10)/maru)*maru
+elseif(bpm[1]~=0)then
+    mmbpm=math.floor(obj.framerate*60/bpm[1])
+    mfbpm=math.floor(obj.frame%(obj.framerate*60/bpm[1]))
+    --if(mfbpm==0)then
+    --debug_print(bpm[2]*(mfbpm/mmbpm))
+    pos[pon*2]=pos[pon*2]-bpm[2]*math.sin((mfbpm/mmbpm)*math.pi)
+    --end
+end
+if(Talk~=0 and bpm[1]~=0)then
+    obj.setfont("メイリオ",30,3)
+    obj.load("text","[しゃべる]と[BPM]は同時に設定できません")
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw()
+    obj.load("figure","円",0xffffff,0)
+end
+local start,starti,endi,T
+if(isLine==1)then
+    start=0
+    starti=Head*1000-Length
+    starti=math.max(starti,0)
+    endi=1000
+    endi=Head*1000
+    for iii=starti,endi do
+        T=iii/1000
+        for beC=1,Ji do
+            San=beC*2-1
+            beX[beC],beY[beC]=Fokan(T,pos[San],pos[San+1],pos[San+2],pos[San+3])
+        end
+        for tbc=1,Ji-1 do
+            for tb2c=1,Ji-tbc do
+                beX[tb2c],beY[tb2c]=Fokan(T,beX[tb2c],beY[tb2c],beX[tb2c+1],beY[tb2c+1])
+            end
+        end
+        
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(beX[1],beY[1])
+    end
+else
+    for beC=1,Ji do
+        San=beC*2-1
+        beX[beC],beY[beC]=Fokan(T,pos[San],pos[San+1],pos[San+2],pos[San+3])
+    end
+    for tbc=1,Ji-1 do
+        for tb2c=1,Ji-tbc do
+            beX[tb2c],beY[tb2c]=Fokan(T,beX[tb2c],beY[tb2c],beX[tb2c+1],beY[tb2c+1])
+        end
+    end
+    
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw(beX[1],beY[1])
+end
+
+if(isHelp)then
+    local HC=0x2ca9e1    --HelpColor  天色
+    local HSC=0xa8e02d  --HelpStartColor  翡翠色
+    local HEC=0xe02da8  --HelpEndColor    躑躅色
+    local HLS=3  --HelpLineSize
+    local HHS=15  --HelpHandleSize
+    local lx,ly
+    local f,num
+    --ハンドルの線
+    if(Ji==3)then
+    obj.load("figure","四角形",HC,HLS)
+    for i=0,1000 do
+        lx,ly=Fokan(i/1000,pos[1],pos[2],pos[3],pos[4])
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(lx,ly)
+        lx,ly=Fokan(i/1000,pos[5],pos[6],pos[7],pos[8])
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(lx,ly)
+    end
+    end
+    --曲線
+    obj.load("figure","四角形",HC,HLS)
+    for iii=0,200 do
+        T=iii/200
+        for beC=1,Ji do
+            San=beC*2-1
+            beX[beC],beY[beC]=Fokan(T,pos[San],pos[San+1],pos[San+2],pos[San+3])
+        end
+        for tbc=1,Ji-1 do
+            for tb2c=1,Ji-tbc do
+                beX[tb2c],beY[tb2c]=Fokan(T,beX[tb2c],beY[tb2c],beX[tb2c+1],beY[tb2c+1])
+            end
+        end
+        
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(beX[1],beY[1])
+    end
+    --開始/終了座標の点
+    obj.load("figure","四角形",HSC,HHS)
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw(pos[1],pos[2])
+    obj.load("figure","四角形",HEC,HHS)
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw(pos[2*Ji+1],pos[2*Ji+2])
+    --ハンドルの点
+    obj.load("figure","円",HC,HHS)
+    for f=1,Ji-1 do
+    num=1+f*2
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw(pos[num],pos[num+1])
+    end
+    --数字つけとく
+    obj.setfont("メイリオ",30,3)
+    for f=0,Ji do
+        num=1+f*2
+        obj.load("text",f+1)
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(pos[num]+15,pos[num+1]+15)
+    end
+    --いじる値とずれてたとき
+    if(pos[pon*2-1]~=pox or pos[pon*2]~=poy)then
+    obj.setfont("メイリオ",30,3)
+    obj.load("text",string.format("%d, %d",pos[pon*2-1],pos[pon*2]))
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw(pos[pon*2-1]+15,pos[pon*2]+45)
+    end
+    ---モードのガイド
+end
+
+obj.setoption("drawtarget","framebuffer")
+obj.load("tempbuffer")
+
+Opon=pon
+
+
+        --[[
+        --座標は、↓でも求められる。
+        for beC=1,Ji do
+            San=1+(beC-1)*2
+            beX[beC],beY[beC]=Fokan(T,pos[San],pos[San+1],pos[San+2],pos[San+3])
+        end
+        beC=Ji+1
+        nn=1
+        for ii=0,Ji-2 do
+            for i=0,Ji-2-ii do
+                beX[beC],beY[beC]=Fokan(T,beX[nn],beY[nn],beX[nn+1],beY[nn+1])
+                beC=beC+1
+                nn=nn+1
+            end
+            nn=nn+1
+        end
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(beX[nn],beY[nn])
+        ]]--
+@やいば
+--track0:幅,0,1000,0,1
+--track1:先頭,0,1000,1000,1
+--track2:長さ,0,1000,1000,1
+--track3:間引き,1,1000,10,1
+--dialog:座標,pos={}
+--check0:ガイド表示,0
+local width=obj.track0
+local Head=obj.track1/1000
+local Length=obj.track2
+local mabiki=obj.track3
+local isHelp=obj.check0
+
+local Ji=3
+local beX={}
+local beY={}
+local beC,San,tbc,tb2c
+local start,starti,endi,T
+local i,iii
+----------
+function Fokan(TI,P0X,P0Y,P1X,P1Y)
+    --https://postd.cc/bezier-curves/
+    return (1-TI)*P0X+TI*P1X,(1-TI)*P0Y+TI*P1Y
+end
+----------
+obj.setanchor("pos",Ji+1)
+obj.setoption("drawtarget","tempbuffer",obj.screen_w,obj.screen_h)
+--[[
+local YC1=0xf39800
+local YC2=0x17184b
+--1と4を結ぶ線
+for i=0,1000 do
+    lx,ly=Fokan(i/1000,pos[1],pos[2],pos[7],pos[8])
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw(lx,ly)
+end
+--2から1-4に下す垂線との交点
+obj.load("figure","円",YC2,HHS)
+    --公式使用
+local A=(pos[8]-pos[2])/(pos[7]-pos[1]) --1-4の傾き
+P2x=(A*(A*pos[1]-pos[2]+pos[4])+pos[3])/(A^2+1)
+P2y=(A*(A*pos[4]-pos[1]+pos[3])+pos[2])/(A^2+1)
+P3x=(A*(A*pos[1]-pos[2]+pos[6])+pos[5])/(A^2+1)
+P3y=(A*(A*pos[6]-pos[1]+pos[5])+pos[2])/(A^2+1)
+obj.setoption("drawtarget","tempbuffer")
+obj.draw(P2x,P2y)
+obj.draw(P3x,P3y)
+]]--
+
+if(obj.getinfo("saving"))then
+    isHelp=false
+end
+if(isHelp)then
+    mabiki=1000
+end
+
+local A=(pos[8]-pos[2])/(pos[7]-pos[1]) --1-4の傾き
+local P2x=(A*(A*pos[1]-pos[2]+pos[4])+pos[3])/(A^2+1)
+local P2y=(A*(A*pos[4]-pos[1]+pos[3])+pos[2])/(A^2+1)
+local P3x=(A*(A*pos[1]-pos[2]+pos[6])+pos[5])/(A^2+1)
+local P3y=(A*(A*pos[6]-pos[1]+pos[5])+pos[2])/(A^2+1)
+local P_pos3=pos[3]
+local P_pos4=pos[4]
+local P_pos5=pos[5]
+local P_pos6=pos[6]
+obj.setoption("drawtarget","tempbuffer")
+for i=0,width/mabiki do
+    i=i*mabiki
+    pos[3],pos[4]=Fokan(i/1000,P_pos3,P_pos4,P2x,P2y)
+    pos[5],pos[6]=Fokan(i/1000,P_pos5,P_pos6,P3x,P3y)
+    starti=math.max(Head*1000-Length,0)
+    endi=Head*1000
+    for iii=starti,endi do
+        T=iii/1000
+        for beC=1,Ji do
+            San=beC*2-1
+            beX[beC],beY[beC]=Fokan(T,pos[San],pos[San+1],pos[San+2],pos[San+3])
+        end
+        for tbc=1,Ji-1 do
+            for tb2c=1,Ji-tbc do
+                beX[tb2c],beY[tb2c]=Fokan(T,beX[tb2c],beY[tb2c],beX[tb2c+1],beY[tb2c+1])
+            end
+        end
+    
+        obj.draw(beX[1],beY[1])
+    end
+end
+pos[3]=P_pos3
+pos[4]=P_pos4
+pos[5]=P_pos5
+pos[6]=P_pos6
+if(isHelp)then
+    local HC=0x2ca9e1    --HelpColor  天色
+    local HSC=0xa8e02d  --HelpStartColor  翡翠色
+    local HEC=0xe02da8  --HelpEndColor    躑躅色
+    local HLS=3  --HelpLineSize
+    local HHS=15  --HelpHandleSize
+    local lx,ly
+    local f,num
+
+    --ハンドルの線
+    obj.load("figure","四角形",HC,HLS)
+    for i=0,1000 do
+        lx,ly=Fokan(i/1000,pos[1],pos[2],pos[3],pos[4])
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(lx,ly)
+        lx,ly=Fokan(i/1000,pos[5],pos[6],pos[7],pos[8])
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(lx,ly)
+    end
+    --曲線
+    obj.load("figure","四角形",HC,HLS)
+    for iii=0,200 do
+        T=iii/200
+        for beC=1,Ji do
+            San=beC*2-1
+            beX[beC],beY[beC]=Fokan(T,pos[San],pos[San+1],pos[San+2],pos[San+3])
+        end
+        for tbc=1,Ji-1 do
+            for tb2c=1,Ji-tbc do
+                beX[tb2c],beY[tb2c]=Fokan(T,beX[tb2c],beY[tb2c],beX[tb2c+1],beY[tb2c+1])
+            end
+        end
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(beX[1],beY[1])
+    end
+    --開始/終了座標の点
+    obj.load("figure","四角形",HSC,HHS)
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw(pos[1],pos[2])
+    obj.load("figure","四角形",HEC,HHS)
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw(pos[2*Ji+1],pos[2*Ji+2])
+    --ハンドルの点
+    obj.load("figure","円",HC,HHS)
+    for f=1,Ji-1 do
+    num=1+f*2
+    obj.setoption("drawtarget","tempbuffer")
+    obj.draw(pos[num],pos[num+1])
+    end
+    --数字つけとく
+    obj.setfont("メイリオ",30,3)
+    for f=0,Ji do
+        num=1+f*2
+        obj.load("text",f+1)
+        obj.setoption("drawtarget","tempbuffer")
+        obj.draw(pos[num]+15,pos[num+1]+15)
+    end
+
+
+    ---ここから追加範囲
+    obj.load("figure","四角形",HC,HLS)
+    i=width
+    pos[3],pos[4]=Fokan(i/1000,P_pos3,P_pos4,P2x,P2y)
+    pos[5],pos[6]=Fokan(i/1000,P_pos5,P_pos6,P3x,P3y)
+    starti=math.max(Head*1000-Length,0)
+    endi=Head*200
+    for iii=starti,endi do
+        T=iii/200
+        for beC=1,Ji do
+            San=beC*2-1
+            beX[beC],beY[beC]=Fokan(T,pos[San],pos[San+1],pos[San+2],pos[San+3])
+        end
+        for tbc=1,Ji-1 do
+            for tb2c=1,Ji-tbc do
+                beX[tb2c],beY[tb2c]=Fokan(T,beX[tb2c],beY[tb2c],beX[tb2c+1],beY[tb2c+1])
+            end
+        end
+    
+        obj.draw(beX[1],beY[1])
+    end
+end
+obj.setoption("drawtarget","framebuffer")
+obj.load("tempbuffer")

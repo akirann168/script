@@ -1,0 +1,120 @@
+--[[
+        anm版ブロックノイズ.anm
+-----------------------------------------------------------------------------------------------------------------------------------------
+
+  [本当のブロックノイズスクリプト](https://www.nicovideo.jp/watch/sm26857840)
+  をアニメーション効果として使えるようにしました。
+  多少処理結果が違います。
+
+  拡大率を変えると多少変な風になるので気になるならリサイズでお願いします。
+    ブロックノイズのサイズはリサイズされないので注意してください。
+    (リサイズで半分に縮小したはずなのにブロックノイズのサイズは半分じゃない！！！←これが仕様)
+    逆にそれが味になるかもしれませんが、
+
+ ----違うところ---------------------------------------------------------------------------------------------------------------------------
+
+ ・このスクリプトを付けたオブジェクトだけにブロックノイズをかけます。
+ ・[背景描画]のチェックを外すとブロックノイズだけが描画されます。
+        ブロックノイズだけにエフェクトをかけたい場合は2レイヤー使って頑張ってください。
+ ・範囲でブロックノイズの発生範囲を指定できます。
+    track2の個別が0だと描画範囲もその範囲になります。
+ ・ブロックノイズのサイズと発生範囲がオブジェクトがない所になった場合引き延ばされた感じになります。
+    これもこれでノイズっぽいので仕様としました。
+    それが嫌な人はこのエフェクトをかける前に領域拡張で適当に拡張してください。
+ ・固定乱数にチェックをするとパラメータが同じであれば同じノイズが発生するようになります。
+    それ以外は殆ど同じだと思います。
+    ここが違って変！！ってことがあれば適当に連絡してください。
+
+ ----------------------------------------------------------------------------------------------------------------------------------------
+
+    2020/04/07   完成       by.7539
+
+]]
+
+
+--track0:しきい値,0,100,80
+--track1:変化(ms),0,5000,100
+--track2:個別,0,1,0,1
+--track3:ずれ%指定,0,1,0,1
+--dialog:表示個数,local kazu={5,15};Xサイズ,local xsize={300,500};Yサイズ,local ysize={10,100};Xずれ,local xzure={-30,30};Yずれ,local yzure={-30,30};背景描画/chk,local draw0=1;範囲,local xy={obj.w,obj.h};乱数固定/chk,local seed0=0;
+
+local a = math.floor(obj.time/obj.track1*1000)
+local rand = obj.rand(0,100,1,a)
+if (seed0==1) then
+    rand = obj.rand(-100,-200,-1,a)
+end
+local hikaku = obj.rand(0,100,1+rand,a)
+local sikii = obj.track0
+local w,h=obj.w,obj.h
+if (kazu[2]==nil) then		--【おまけ】配列に入れられた各値は1つだけを入力すると、
+	kazu[2] = kazu[1]	--ランダムにならずその値に固定されます。
+end				--同じ値を2回入力すれば良いだけなので別にいらない機能です。
+if (xsize[2]==nil) then
+	xsize[2] = xsize[1]
+end
+if (ysize[2]==nil) then
+	ysize[2] = ysize[1]
+end
+if (xzure[2]==nil) then
+	xzure[2] = xzure[1]
+end
+if (yzure[2]==nil) then
+	yzure[2] = yzure[1]
+end
+
+if (obj.track2 == 0) then
+	obj.setoption("drawtarget","tempbuffer",xy[1],xy[2])
+end
+if (obj.track2 == 1) then
+    obj.effect()
+end
+
+obj.copybuffer("cache:MyBlock","obj")
+if(draw0==1)then
+    obj.draw()
+end
+
+
+if (sikii < hikaku) then
+    local kazu = obj.rand(kazu[1],kazu[2],2+rand,a)
+	for i = 1,kazu do
+		local xsize = obj.rand(xsize[1],xsize[2],3+i+rand,a)
+		local ysize = obj.rand(ysize[1],ysize[2],4+i+rand,a)
+		local x = obj.rand(-xy[1]/2,xy[1]/2,5+i+rand,a)
+		local y = obj.rand(-xy[2]/2,xy[2]/2,6+i+rand,a)
+		if (obj.track3 == 0) then
+			ox = x + obj.rand(xzure[1],xzure[2],7+i+rand,a)
+			oy = y + obj.rand(yzure[1],yzure[2],8+i+rand,a)
+		else
+			ox = x + xsize * obj.rand(xzure[1],xzure[2],7+i+rand,a)/100
+			oy = y + ysize * obj.rand(yzure[1],yzure[2],8+i+rand,a)/100
+		end
+
+        obj.copybuffer("obj","cache:MyBlock")
+        w,h=obj.w,obj.h
+		if (obj.track2 == 1) then
+			obj.effect()
+        end
+        x0=ox-(xsize/2)
+        x1=ox+(xsize/2)
+        y0=oy-(ysize/2)
+        y1=oy+(ysize/2)
+        x=x+w/2
+        y=y+h/2
+        obj.drawpoly(   x0 , y0 , 0 ,
+                        x1 , y0 , 0 ,
+                        x1 , y1 , 0 ,
+                        x0 , y1 , 0 ,
+                        x-xsize/2 , y-ysize/2 ,
+                        x+xsize/2 , y-ysize/2 ,   
+                        x+xsize/2 , y+ysize/2 ,
+                        x-xsize/2 , y+ysize/2 )
+        
+	end
+end
+if (obj.track2 == 0) then
+	obj.load("tempbuffer")
+elseif(sikii >= hikaku and obj.track2 == 1)then
+    obj.setoption("drawtarget","tempbuffer",xy[1],xy[2])
+    obj.load("tempbuffer")
+end

@@ -1,0 +1,323 @@
+--track0:進捗,-100,100,0
+--track1:サイズ,0,100,0
+--track2:モード,0,3,0,1
+--track3:接続距離,1,3000,500
+--dialog:layer,local layer={0};進捗ズレ[0/100],local delay=0;col0/col,local c0=0x002430;col1/col,local c1=0x9c0530;フェード距離,local max_e=100;└ 透明度変化/chk,local fa=1;└ 太さ変化/chk,local fw=0;└ 変化色/col,local c2=0x2195f2;3D点描/chk,local d3=0;└ 描画間隔,local gap=4;└ 図形/fig,local fig="円";└ ease xyz,local exyz={0, 0, 0};折れ線化,local Q=0;
+
+local function clamp(x) return (x<=0 and 0) or (x>=1 and 1) or x end
+local function lerp(t,a,b) return a + t*(b-a) end
+local function lerpv2(t,a,b) return {lerp(t,a[1],b[1]),lerp(t,a[2],b[2])} end
+local function lerpv3(t,a,b) return {lerp(t,a[1],b[1]),lerp(t,a[2],b[2]),lerp(t,a[3],b[3])} end
+local function map(t,t0,t1,v0,v1) return clamp((t-t0)/(t1-t0)) * (v1-v0) + v0 end
+local function sequence(t,delay,i,num)
+	if (t < 0) then
+		return  clamp( (t+1)*(1+delay*num) - delay*i)-1
+	else
+		return clamp( t*(1+delay*num) - delay*i)
+	end
+end
+
+local function lerpcolor(t,c0,c1)
+	local r,g,b = RGB(c0)
+	local R,G,B = RGB(c1)
+	return RGB( t*(R-r) + r, t*(G-g) + g, t*(B-b) + b )
+end
+
+local function lerpR(t,r0,r1)
+	local r = r1-r0
+	r = r - math.floor(r/360) * 360
+	if r>180 then r = r-360 end
+	return r0 + r*t
+end
+
+local function add(a,b) return {a[1]+b[1],a[2]+b[2],a[3]+b[3]} end
+local function sub(a,b) return {a[1]-b[1],a[2]-b[2],a[3]-b[3]} end
+local function mul(a,b) return {a[1]*b[1],a[2]*b[2],a[3]*b[3]} end
+local function div(a,b) return {a[1]/b[1],a[2]/b[2],a[3]/b[3]} end
+local function scale(v,s) return {v[1]*s,v[2]*s,v[3]*s} end
+local function dot(a,b) return a[1]*b[1]+a[2]*b[2]+a[3]*b[3] end
+local function cross(a,b) return {a[2]*b[3]-a[3]*b[2],a[3]*b[1]-a[1]*b[3],a[1]*b[2]-a[2]*b[1]} end
+local function length(v) return math.sqrt(dot(v,v)) end
+local function normalize(v) return scale( v, 1 / ( math.sqrt(dot(v,v)) + 1e-12 ) ) end
+--------------------------------------------------------------------------------------
+setmetatable(exyz,{__index={1,1,1,1}})
+if (gap < 1) then d3 = 0 end
+local drawline
+local alpha = obj.alpha
+if (d3==0) then
+
+	local function drawline2D(t,a,b,width,alp,max_s,max_e)
+		max_e = (max_s + max_e)
+		local x,y = b[1]-a[1],b[2]-a[2]
+		local len = math.sqrt(x*x+y*y)
+		if (len > max_e) then
+			return 0
+		elseif (len > max_s) then
+			alp = 1 - (len - max_s)/(max_e - max_s)
+			alp = alp*alp
+		end
+
+		obj.putpixel(0,0,lerpcolor(1-alp,c0,(c2 or c0)),alpha)
+		obj.putpixel(1,0,lerpcolor(1-alp,c1,(c2 or c1)),1)
+
+		if (t < 0) then
+			b = lerpv2(t+1,a,b)
+		elseif (t <= 1) then
+			a = lerpv2(t,a,b)
+		end
+		width = width * 0.5 / len
+		width = (width * alp) * fw + width * (1-fw)
+		x,y = y*width,-x*width
+		obj.drawpoly(
+		a[1]+x,a[2]+y,0,
+		b[1]+x,b[2]+y,0,
+		b[1]-x,b[2]-y,0,
+		a[1]-x,a[2]-y,0, 0,0, 2,0, 2,0, 0,0, alp*fa+(1-fa))
+		return alp
+	end
+
+	drawline = drawline2D
+
+elseif (d3==1) then ------------------------------------------------------------------
+	obj.setoption("billboard",3)
+	local E = require("easing")
+	local list = {
+		[0] = "linear",
+		"linear",                                               -- 1
+		"inSine",   "outSine",   "inOutSine",   "outInSine",    -- 2,3,4,5
+		"inQuad",   "outQuad",   "inOutQuad",   "outInQuad",    -- 6,7,8,9
+		"inCubic",  "outCubic",  "inOutCubic",  "outInCubic",   -- 10,11,12,13
+		"inQuart",  "outQuart",  "inOutQuart",  "outInQuart",   -- 14,15,16,17
+		"inQuint",  "outQuint",  "inOutQuint",  "outInQuint",   -- 18,19,20,21
+		"inExpo",   "outExpo",   "inOutExpo",   "outInExpo",    -- 22,23,24,25
+		"inCirc",   "outCirc",   "inOutCirc",   "outInCirc",    -- 26,27,28,29
+		"inElastic","outElastic","inOutElastic","outInElastic", -- 30,31,32,33
+		"inBack",   "outBack",   "inOutBack",   "outInBack",    -- 34,35,36,37
+		"inBounce", "outBounce", "inOutBounce", "outInBounce"   -- 28,39,40,41
+	}
+
+	local function ease(e,t,a,b)
+		if (e<0 and Bezier_flow) then
+				return Bezier_flow.time(-e,t)*(b-a) + a
+		else
+			return E[ list[e] ](t,a,b-a,1)
+		end
+	end
+
+	local function total_length(p)
+		local L = {[0]=0,0}
+		for i=2,#p do
+			L[i]=L[i-1] + length( sub(p[i],p[i-1]) )
+		end
+		return L[#L],L
+	end
+
+	local function gap_correction(p)
+		local n = #p
+		local P = {p[1],[n]=p[n]}
+		local l,L = total_length(p)
+		local k = 1
+		for i=2,n-1 do
+			local t = (i-1) * l/(n-1)
+			while t>L[k] do
+				k = k+1
+			end
+			local ratio = (t-L[k-1])/(L[k]-L[k-1])
+			P[i] = {
+				p[k-1][1] + (p[k][1]-p[k-1][1])*ratio,
+				p[k-1][2] + (p[k][2]-p[k-1][2])*ratio,
+				p[k-1][3] + (p[k][3]-p[k-1][3])*ratio
+			}
+		end
+		return P,l
+	end
+
+	if (fig=="背景") then fig = "四角形" end
+	local f_s,f_z,f_a = 1,1,1
+	if (fig~= "四角形") then f_s,f_z,f_a = 1.2, 1/1.2,1.3 end
+
+	Q = Q or 0
+	local Qx,Qy = 0,2
+	if (Q > 0) then
+		if (Q==1) then
+			Qx,Qy = 4,2
+		else
+			Qx,Qy = Q,Q
+		end
+	end
+
+	local function drawline3D(t,a,b,size,alp,max_s,max_e,gap,e)
+		max_e = (max_s + max_e)
+		local p = {}
+		local len = length(sub(a,b))
+		for i=1,50 do
+			local q = i/50 --map(i,0,50,0,1)
+			p[i] = {ease(e[1],q,a[1],b[1]),ease(e[2],q,a[2],b[2]),ease(e[3],q,a[3],b[3])}
+		end
+		local l = total_length(p)
+		if (l > max_e) then return 0 end
+		local n = math.floor(l / gap)
+
+		if n<2 then return end
+
+		p = {[1]=a,[n]=b}
+		if (Qx > 1) then
+			for i=2,n-1 do
+				local q = (i-1)/(n-1)
+				local qx = math.floor(q*Qx)/Qx
+				local qy = math.floor(q*Qy)/Qy
+				p[i] = {ease(e[1],qx,a[1],b[1]),ease(e[2],qy,a[2],b[2]),ease(e[3],q,a[3],b[3])}
+			end
+		else
+			for i=2,n-1 do
+				local q = (i-1)/(n-1)
+				p[i] = {ease(e[1],q,a[1],b[1]),ease(e[2],q,a[2],b[2]),ease(e[3],q,a[3],b[3])}
+			end
+		end
+
+		p,len = gap_correction(p)
+		p[0]   = sub(scale(p[1],2),p[2])
+		p[n+1] = sub(scale(p[n],2),p[n-1])
+
+		if (len > max_e) then
+			return 0
+		elseif (len > max_s) then
+			alp = 1 - (len - max_s)/(max_e - max_s)
+			alp = alp*alp
+		end
+
+		local st,ed = 1,n
+		if t<=0 then
+			st,ed = 1,math.floor(n*(t+1))
+		elseif t>0 then
+			st,ed = math.floor(n*t+1),n
+		end
+		-- st,ed = st+1,ed-1
+		local col_mode = 1
+		if (col_mode==0) then
+			local col = lerpcolor(1-alp,c0,c1)
+			obj.load("figure",fig,col,size*f_s)
+			obj.effect()
+			for i=st,ed do
+				local rz = math.deg( math.atan2(p[i+1][2]-p[i-1][2],p[i+1][1]-p[i-1][1]) ) + 90
+				local al = map(alp,0.2,0,alp,0)
+				obj.draw(p[i][1],p[i][2],p[i][3], f_z*al*(fw) + f_z*(1-fw), al*f_a*(fa) + f_a*(1-fa), 0,0,rz-obj.rz)
+			end
+		else
+			for i=st,ed do
+				local col = lerpcolor(map(i,st,ed,(1-alp),1) ,c0,c1)
+				obj.load("figure",fig,lerpcolor((1-alp),col,c2), size*f_s)
+				obj.effect()
+				local rz = math.deg( math.atan2(p[i+1][2]-p[i-1][2],p[i+1][1]-p[i-1][1]) ) + 90
+				local al = map(alp,0.2,0,alp,0)
+				obj.draw(p[i][1],p[i][2],p[i][3], f_z*al*(fw) + f_z*(1-fw), al*f_a*(fa) + f_a*(1-fa), 0,0,rz-obj.rz)
+			end
+		end
+		return alp
+
+	end
+
+	drawline = drawline3D
+
+end
+
+local function gvl(l)
+	return {
+		obj.getvalue("layer"..l..".x")-obj.x,
+		obj.getvalue("layer"..l..".y")-obj.y,
+		obj.getvalue("layer"..l..".z")-obj.z
+	}
+end
+
+local function poly_triangle(a,b,c,color,alp,max_d)
+	obj.putpixel(0,0,color,1)
+	local v0 = gvl(a)
+	local v1 = gvl(b)
+	local v2 = gvl(c)
+	local l = math.max(length(sub(v0,v1)),length(sub(v1,v2)),length(sub(v0,v2)))
+	if l<max_d then
+		alp = (1 - (l/max_d)^2) * alp
+		obj.drawpoly(v0[1],v0[2],v0[3], v1[1],v1[2],v1[3], v2[1],v2[2],v2[3], v0[1],v0[2],v0[3], 0,0, 0,0, 0,0, 0,0, alp)
+	end
+end
+---------------------------------------------------------------------------------------
+
+
+local x,y,z    = obj.x, obj.y, obj.z
+local ox,oy,oz = obj.ox,obj.oy,obj.oz
+local rx,rz,rz = obj.rx,obj.ry,obj.rz
+local zoom,alpha = obj.zoom,obj.alpha
+
+local P = {{ox,oy,oz}}
+for i=1,#layer do
+	local x0 = obj.getvalue("layer"..(layer[i])..".x")
+	if x0 then
+		P[#P+1] = {
+			x0 - obj.x,
+			obj.getvalue("layer"..(layer[i])..".y") - obj.y,
+			obj.getvalue("layer"..(layer[i])..".z") - obj.z
+		}
+	end
+end
+
+local num = #P
+local prog  = obj.track0*0.01
+local width = obj.track1
+local mode  = obj.track2
+local max_s = obj.track3
+max_e = max_e or 10
+delay = (delay or 1) * 0.01
+obj.copybuffer("cache:obj","obj")
+obj.load("figure","四角形",1,2)
+obj.rx,obj.ry,obj.rz = 0,0,0
+-- obj.alpha = alpha
+local obj_num = obj.num-1
+local obj_index = obj.index
+
+if (mode==0) then
+	local s = (obj_index==0 and num) or 2
+	for i=1,s-1 do
+		local t = sequence(prog,delay,(i-1+obj_index),(s-2+obj_num))
+		drawline(t,P[i],P[i+1],width,1,max_s,max_e,gap,exyz)
+	end
+elseif (mode==1) then
+	local s = (obj_index==0 and num) or 2
+	if (obj.num==1) then
+		P[#P+1]=P[1]
+		for i=1,s-1 do
+			local t = sequence(prog,delay,(i-1+obj_index),(s-2+obj_num))
+			drawline(t,P[i],P[i+1],width,1,max_s,max_e,gap,exyz)
+		end
+	else
+		for i=1,s-1 do
+			local t = sequence(prog,delay,(i-1+obj_index),(s-2+obj_num))
+			drawline(t,P[i],P[i+1],width,1,max_s,max_e,gap,exyz)
+		end
+		local t = sequence(prog,delay,(obj_index),(obj_num))
+		drawline(t,P[num],P[1],width,1,max_s,max_e,gap,exyz)
+	end
+elseif (mode==2) then
+	for i=1,num-1 do
+		local t = sequence(prog,delay,(i-1+obj_index),(num-2+obj_num))
+		drawline(t,P[1],P[i+1],width,1,max_s,max_e,gap,exyz)
+	end
+elseif (mode==3) then
+	local s = (obj_index==0 and num) or 2
+	local u = {}
+	for i=1,s-1 do
+		for j=i+1,num do
+			u[#u+1] = {P[i],P[j]}
+		end
+	end
+	for i=1,#u do
+		local t = sequence(prog,delay,(i+obj_index)-1,(#u+obj_num)-1)
+		drawline(t,u[i][1],u[i][2],width,1,max_s,max_e,gap,exyz)
+	end
+end
+
+obj.setoption("billboard",0)
+obj.copybuffer("obj","cache:obj")
+obj.ox,obj.oy,obj.oz = ox,oy,oz
+obj.rx,obj.ry,obj.rz = rx,ry,rz
+obj.zoom,obj.alpha = zoom,alpha
+obj.draw()

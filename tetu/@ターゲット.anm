@@ -1,0 +1,480 @@
+@音ターゲット
+--track0:和,-1000,1000,0
+--track1:積(1/万),-50000,50000,10000
+--track2:(他ﾊﾟﾗﾒｰﾀ),-1000,1000,0
+--track3:(他ﾊﾟﾗﾒｰﾀ),-1000,1000,0
+--dialog:■周波数分割N,bs=32;■周波番号1～N,bn=1;【ｵﾌﾞｼﾞｪｸﾄ主値】/chk,checkO=0;ｵﾌﾞｼﾞｪｸﾄ反映値,refpar="x";【ｴﾌｪｸﾄ】/chk,checkE=1;ｴﾌｪｸﾄ名,eff="色ずれ";ｴﾌｪｸﾄ反映値,tarE="ずれ幅";ｴﾌｪｸﾄ他ﾊﾟﾗﾒｰﾀ,par="角度";ｴﾌｪｸﾄ他ﾊﾟﾗﾒｰﾀ,par2="";上限,max=10000;下限,min=-10000;
+
+--小文字に変換
+local refpar1
+refpar1=string.lower(refpar)
+
+--x→oxに変換
+if(refpar1=="x" or refpar1=="y" or refpar1=="z") then
+	refpar1="o"..refpar1
+end
+
+--Valueの上限と下限をカットする関数
+local function cut(Value,Min,Max)
+ local v
+ if(Value>Max)then
+  v=Max
+ elseif(Value<Min)then
+  v=Min
+ else
+  v=Value
+ end
+ return v
+end
+ 
+local p = obj.track0
+local k = obj.track1/10000
+
+local t2=obj.time
+
+if(t2>=0) then
+
+--vを求める
+
+	local buf={}
+	local bufsize,bufnum=bs,bn
+	local num=obj.getaudio(buf, "audiobuffer", "spectrum", bufsize)
+	local val=buf[bufnum]
+	local v=p+k*val		
+
+--上限下限をカット
+
+	v=cut(v,min,max)
+
+--vを反映値に適用
+
+	if(checkO==1)then
+	        obj[refpar1]=obj[refpar1]+v
+	end
+
+	if(checkE==1)then
+		local pv=obj.track2
+		local pv2=obj.track3
+		obj.effect(eff,tarE,v,par,pv,par2,pv2)
+        end
+end
+
+@ｵﾌﾞｼﾞｪｸﾄターゲット
+--track0:和,-1000,1000,0
+--track1:積(％),-1000,1000,100
+--track2:(他ﾊﾟﾗﾒｰﾀ),-1000,1000,0
+--track3:(他ﾊﾟﾗﾒｰﾀ),-1000,1000,0
+--dialog:■ﾀｰｹﾞｯﾄﾚｲﾔｰ,layP="@0";■ﾀｰｹﾞｯﾄ値,target="x";(微分時間),dt=1/obj.framerate;【ｵﾌﾞｼﾞｪｸﾄ主値】/chk,checkO=0;ｵﾌﾞｼﾞｪｸﾄ反映値,refpar="x";【ｴﾌｪｸﾄ】/chk,checkE=1;ｴﾌｪｸﾄ名,eff="色ずれ";ｴﾌｪｸﾄ反映値,tarE="ずれ幅";ｴﾌｪｸﾄ他ﾊﾟﾗﾒｰﾀ,par="角度";ｴﾌｪｸﾄ他ﾊﾟﾗﾒｰﾀ,par2="";上限,max=10000;下限,min=-10000;時間ずれ,tz=0;
+
+if(OBJ~=nil)then
+ nilflag=0
+else
+ nilflag=1
+end
+
+if(nilflag==1)then
+ OBJ={}
+ OBJ.ox={}
+ OBJ.oy={}
+ OBJ.oz={}
+ OBJ.vx={}
+ OBJ.vy={}
+ OBJ.vz={}
+ OBJ.v={}
+ OBJ.ax={}
+ OBJ.ay={}
+ OBJ.az={}
+ OBJ.a={}
+ OBJ.rx={}
+ OBJ.ry={}
+ OBJ.rz={}
+ OBJ.zoom={}
+ OBJ.alpha={}
+ OBJ.aspect={}
+end
+
+local layp,layn
+
+layp=string.gsub(layP,"@","")
+layn=layp
+
+if(string.match(layP,"@"))then
+	layn = obj.layer+layp
+end
+
+local aa_flag,va_flag=0,0
+local a_flag,v_flag=0,0
+local refpar1,target1,target2
+
+--小文字に変換
+refpar1=string.lower(refpar)
+target1=string.lower(target)
+target2=target1
+
+if(refpar1=="x" or refpar1=="y" or refpar1=="z") then
+	refpar1="o"..refpar1
+end
+
+if(target1=="x" or target1=="y" or target1=="z") then
+	target1="o"..target1
+end
+
+if(target1=="a")then
+	a_flag=1
+	aa_flag=1
+end
+
+if(target1=="ax" or target1=="ay" or target1=="az")then
+	a_flag=1
+--"a"の部分を削除
+	target2=string.gsub(target1,"a","")
+end
+
+if(target1=="v")then 
+	v_flag=1
+	va_flag=1
+end
+
+if(target1=="vx" or target1=="vy" or target1=="vz")then
+	v_flag=1
+	target2=string.gsub(target1,"v","")
+end
+------------------------------------------------------------------
+
+--Valueの上限と下限をカットする関数
+local function cut(Value,Min,Max)
+ local v
+ if(Value>Max)then
+  v=Max
+ elseif(Value<Min)then
+  v=Min
+ else
+  v=Value
+ end
+ return v
+end
+
+--速度を求める関数
+local function v_calc0(V0,V1,Dt)
+ local v=(V1-V0)/Dt
+ return v
+end
+
+local function v_calc(Lay,Ele,Nowt,Dt)
+ local v,v0,v1
+   v1=obj.getvalue("layer"..Lay .."."..Ele,cut(Nowt+Dt,0,obj.totaltime))
+   v0=obj.getvalue("layer"..Lay .."."..Ele,cut(Nowt-Dt,0,obj.totaltime))
+   v=v_calc0(v0,v1,Dt)
+ return v 
+end
+
+local function va_calc(Lay,Nowt,Dt)--速さ|v|を求める
+ local v
+  v=math.sqrt(v_calc(Lay,"x",obj.time,Dt)^2+v_calc(Lay,"y",obj.time,Dt)^2+v_calc(Lay,"z",obj.time,Dt)^2)
+ return v
+end
+
+--加速度を求める関数
+local function a_calc(Lay,Ele,Nowt,Dt)
+ local v
+  v=(v_calc(Lay,Ele,Nowt+Dt,Dt)-v_calc(Lay,Ele,Nowt-Dt,Dt))/Dt
+ return v 
+end
+
+local function aa_calc(Lay,Nowt,Dt)--加速度|a|を求める
+ local v
+  v=math.sqrt(a_calc(Lay,"x",obj.time,Dt)^2+a_calc(Lay,"y",obj.time,Dt)^2+a_calc(Lay,"z",obj.time,Dt)^2)
+ return v
+end
+ 
+local p = obj.track0
+local k = obj.track1/100
+
+local t2=cut(obj.time+tz,0,obj.totaltime) 
+
+local v2
+if(OBJ[target1][layn]~=nil)then
+	v2=OBJ[target1][layn]
+else
+	v2=0
+end
+
+if(t2>=0) then
+
+--vを求める
+	
+	if(a_flag==0 and v_flag==0)then
+			v=p+k*(v2+obj.getvalue("layer"..layn .."."..target2,t2))
+	else
+		
+		if(a_flag==1)then
+			if(aa_flag==1)then
+					v=p+k*(v2+aa_calc(layn,obj.time,dt))
+			else
+					v=p+k*(v2+a_calc(layn,target1,obj.time,dt))
+			end
+		elseif(v_flag==1)then
+			if(va_flag==1)then
+					v=p+k*(v2+va_calc(layn,obj.time,dt))
+			else
+					v=p+k*(v2+v_calc(layn,target1,obj.time,dt))
+			end
+		end
+	end
+
+--上限下限をカット
+
+	v=cut(v,min,max)
+
+--vを反映値に適用
+	if(checkO==1)then
+	        obj[refpar1]=obj[refpar1]+v
+	end
+ 
+	if(checkE==1)then
+	 local pv=obj.track2
+	 local pv2=obj.track3
+ 	 obj.effect(eff,tarE,v,par,pv,par2,pv2)
+        end
+
+end
+
+@親を設定
+--track0:時間ずれms,-5000,5000,0
+--track1:X,-5000,5000,0
+--track2:Y,-5000,5000,0
+--track3:Z,-5000,5000,0
+--dialog:■親ﾚｲﾔｰ,layP="@-1";■拡大率を合わす/chk,checkZ=0;■透明度を合わす/chk,checkA=0;●線（面）対称/chk,checkM=0;  線（面）,men="y";●点対称/chk,checkT=0;
+local nilflag
+
+if(OBJ~=nil)then
+ nilflag=0
+else
+ nilflag=1
+end
+
+if(nilflag==1)then
+ OBJ={}
+ OBJ.ox={}
+ OBJ.oy={}
+ OBJ.oz={}
+ OBJ.vx={}
+ OBJ.vy={}
+ OBJ.vz={}
+ OBJ.v={}
+ OBJ.ax={}
+ OBJ.ay={}
+ OBJ.az={}
+ OBJ.a={}
+ OBJ.rx={}
+ OBJ.ry={}
+ OBJ.rz={}
+ OBJ.zoom={}
+ OBJ.alpha={}
+ OBJ.aspect={}
+end
+
+local vx,vy,vz=1,1,1
+if(checkM==1)then
+ if(men=="x")then
+  vy=-1
+ elseif(men=="y")then
+  vx=-1
+ elseif(men=="xy" or men=="yx")then
+  vz=-1
+ elseif(men=="yz" or men=="zy")then
+  vx=-1
+ elseif(men=="zx" or men=="xz")then
+  vy=-1
+ end
+end
+
+if(checkT==1)then
+ vx,vy,vz=-1,-1,-1
+end
+
+--Valueの上限と下限をカットする関数
+local function cut(Value,Min,Max)
+
+	local v
+
+	if(Value>Max)then
+		v=Max
+	
+	elseif(Value<Min)then
+		v=Min
+	else
+		v=Value
+	end
+
+	return v 
+end
+
+local layp,layn
+
+layp=string.gsub(layP,"@","")
+layn=layp
+
+if(string.match(layP,"@"))then
+	layn = obj.layer+layp
+end
+
+local t2=cut((obj.time+obj.track0/1000),0,obj.totaltime)
+local ox2,oy2,oz2=obj.track1,obj.track2,obj.track3
+
+if(OBJ.ox[layn]~=nil)then
+obj.ox=obj.ox+vx*(OBJ.ox[layn]+obj.getvalue("layer"..layn ..".x",t2))+ox2
+else
+obj.ox=obj.ox+vx*(obj.getvalue("layer"..layn ..".x",t2))+ox2
+end
+if(OBJ.oy[layn]~=nil)then
+obj.oy=obj.oy+vy*(OBJ.oy[layn]+obj.getvalue("layer"..layn ..".y",t2))+oy2
+else
+obj.oy=obj.oy+vy*(obj.getvalue("layer"..layn ..".y",t2))+oy2
+end
+if(OBJ.oz[layn]~=nil)then
+obj.oz=obj.oz+vz*(OBJ.oz[layn]+obj.getvalue("layer"..layn ..".z",t2))+oz2
+else
+obj.oz=obj.oz+vz*(obj.getvalue("layer"..layn ..".z",t2)) +oz2
+end
+if(OBJ.rx[layn]~=nil)then
+obj.rx=obj.rx+OBJ.rx[layn]+obj.getvalue("layer"..layn ..".rx",t2)
+else
+obj.rx=obj.rx+obj.getvalue("layer"..layn ..".rx",t2)
+end
+if(OBJ.ry[layn]~=nil)then
+obj.ry=obj.ry+OBJ.ry[layn]+obj.getvalue("layer"..layn ..".ry",t2)
+else
+obj.ry=obj.ry+obj.getvalue("layer"..layn ..".ry",t2)
+end
+if(OBJ.rz[layn]~=nil)then
+obj.rz=obj.rz+OBJ.rz[layn]+obj.getvalue("layer"..layn ..".rz",t2)
+else
+obj.rz=obj.rz+obj.getvalue("layer"..layn ..".rz",t2)
+end
+if(checkZ==1)then
+if(OBJ.zoom[layn]~=nil)then
+obj.zoom=OBJ.zoom[layn]
+else
+obj.zoom=obj.getvalue("layer"..layn ..".zoom",t2)/100
+end
+end
+if(checkA==1)then
+if(OBJ.alpha[layn]~=nil)then
+obj.alpha=OBJ.alpha[layn]
+else
+obj.alpha=obj.getvalue("layer"..layn ..".alpha",t2)
+end
+end
+if(OBJ.aspect[layn]~=nil)then
+obj.aspect=OBJ.aspect[layn]
+else
+obj.aspect=obj.getvalue("layer"..layn ..".aspect",t2)
+end
+
+@記録
+--dialog:(微分時間),dt=1/obj.framerate;
+--ターゲットによる変位を記録（他のレイヤーでﾀｰｹﾞｯﾄを用いる場合）
+local nilflag
+
+if(OBJ~=nil)then
+ nilflag=0
+else
+ nilflag=1
+end
+
+if(nilflag==1)then
+ OBJ={}
+ OBJ.ox={}
+ OBJ.oy={}
+ OBJ.oz={}
+ OBJ.vx={}
+ OBJ.vy={}
+ OBJ.vz={}
+ OBJ.v={}
+ OBJ.ax={}
+ OBJ.ay={}
+ OBJ.az={}
+ OBJ.a={}
+ OBJ.rx={}
+ OBJ.ry={}
+ OBJ.rz={}
+ OBJ.zoom={}
+ OBJ.alpha={}
+ OBJ.aspect={}
+end
+
+
+--Valueの上限と下限をカットする関数
+local function cut(Value,Min,Max)
+ local v
+ if(Value>Max)then
+  v=Max
+ elseif(Value<Min)then
+  v=Min
+ else
+  v=Value
+ end
+ return v
+end
+--速度を求める関数
+function v_calc0(V0,V1,Dt)
+ local v=(V1-V0)/Dt
+ return v
+end
+function v_calc(Lay,Ele,Nowt,Dt)
+ local v,v0,v1
+   v1=obj.getvalue("layer"..Lay .."."..Ele,cut(Nowt+Dt,0,obj.totaltime))
+   v0=obj.getvalue("layer"..Lay .."."..Ele,cut(Nowt-Dt,0,obj.totaltime))
+   v=v_calc0(v0,v1,Dt)
+ return v 
+end
+function va_calc(Lay,Nowt,Dt)
+ local v
+  v=math.sqrt(v_calc(Lay,"x",obj.time,Dt)^2+v_calc(Lay,"y",obj.time,Dt)^2+v_calc(Lay,"z",obj.time,Dt)^2)
+ return v
+end
+
+--加速度を求める関数
+function a_calc(Lay,Ele,Nowt,Dt)
+ local v
+  v=(v_calc(Lay,Ele,Nowt+Dt,Dt)-v_calc(Lay,Ele,Nowt-Dt,Dt))/Dt
+ return v 
+end
+function aa_calc(Lay,Nowt,Dt)
+ local v
+  v=math.sqrt(a_calc(Lay,"x",obj.time,Dt)^2+a_calc(Lay,"y",obj.time,Dt)^2+a_calc(Lay,"z",obj.time,Dt)^2)
+ return v
+end
+
+local vox,voy,voz,vo=0,0,0,0
+local aox,aoy,aoz,ao=0,0,0,0
+
+if(OBJ.ox[obj.layer]~=nil)then
+ vox=(obj.ox-OBJ.ox[obj.layer])/(1/obj.framerate)
+ voy=(obj.oy-OBJ.oy[obj.layer])/(1/obj.framerate)
+ voz=(obj.oz-OBJ.oz[obj.layer])/(1/obj.framerate)
+ vo=math.sqrt(vox^2+voy^2+voz^2)
+  aox=(vox-OBJ.vx[obj.layer])/(1/obj.framerate)
+  aoy=(voy-OBJ.vy[obj.layer])/(1/obj.framerate)
+  aoz=(voz-OBJ.vz[obj.layer])/(1/obj.framerate)
+  ao=math.sqrt(aox^2+aoy^2+aoz^2)
+end
+
+OBJ.ox[obj.layer]=obj.ox
+OBJ.oy[obj.layer]=obj.oy
+OBJ.oz[obj.layer]=obj.oz
+OBJ.v[obj.layer]=va_calc(obj.layer,obj.time,dt)+vo
+OBJ.vx[obj.layer]=v_calc(obj.layer,"x",obj.time,dt)+vox
+OBJ.vy[obj.layer]=v_calc(obj.layer,"y",obj.time,dt)+voy
+OBJ.vz[obj.layer]=v_calc(obj.layer,"z",obj.time,dt)+voz
+OBJ.a[obj.layer]=aa_calc(obj.layer,obj.time,dt)+ao
+OBJ.ax[obj.layer]=a_calc(obj.layer,"x",obj.time,dt)+aox
+OBJ.ay[obj.layer]=a_calc(obj.layer,"y",obj.time,dt)+aoy
+OBJ.az[obj.layer]=a_calc(obj.layer,"z",obj.time,dt)+aoz
+OBJ.rx[obj.layer]=obj.rx
+OBJ.ry[obj.layer]=obj.ry
+OBJ.rz[obj.layer]=obj.rz
+OBJ.zoom[obj.layer]=obj.zoom*obj.getvalue("layer"..obj.layer ..".zoom",obj.time)/100
+OBJ.alpha[obj.layer]=obj.alpha*obj.getvalue("layer"..obj.layer ..".alpha",obj.time)
+OBJ.aspect[obj.layer]=obj.aspect*obj.getvalue("layer"..obj.layer ..".aspect",obj.time)
