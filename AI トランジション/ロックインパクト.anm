@@ -1,30 +1,34 @@
---track0:長さ[F],1,60,6,1
+--track0:長さ(0全体),0,300,0,1
 --track1:強度,0,200,100,1
---track2:回転,-30,30,9,1
---track3:振動,0,100,55,1
+--track2:回転,-30,30,12,1
+--track3:振動,0,100,60,1
 --check0:退出側,0
--- 動画に直接適用。前の動画は退出側をオン、次の動画はオフ。
-local n = math.max(1, math.floor(obj.totalframe + 0.5))
-local f = math.floor(obj.time * obj.framerate + 0.5)
-f = math.max(0, math.min(n - 1, f))
-local outgoing = obj.check0 == true or obj.check0 == 1
-local dir = outgoing and -1 or 1
-local d = outgoing and (n - 1 - f) or f
-local length = math.min(obj.track0, math.max(1, n - 1))
-if d >= length or obj.track1 <= 0 then return end
+-- 動画に適用。長さはフレーム数。0ならオブジェクト全体を使う。
+local exit = obj.check0 == true or obj.check0 == 1
+local duration = obj.totaltime
+if obj.track0 > 0 then
+    duration = math.min(duration, obj.track0 / obj.framerate)
+end
+local elapsed = exit and (obj.totaltime - obj.time) or obj.time
+local t = 0
+if duration > 0 then t = math.min(1, math.max(0, elapsed / duration)) end
+local power = (1 - t) * obj.track1 / 100
+if power <= 0 then return end
 
-local t = d / length
-local hit = (1 - t)^3 * obj.track1 / 100
-local shake = hit * obj.track3 / 100
-local angle = dir * obj.track2 * hit * math.cos(5.5 * t)
-local dx = dir * shake * 0.11 * math.cos(2.7 * d)
-local dy = shake * 0.08 * math.sin(3.6 * d + 0.7)
-local extra = 0.68 * hit
+-- 切り替えの前後で回転と横揺れの向きを反転する。
+local w, h = obj.getpixel()
+local dir = exit and -1 or 1
+local shake = power * obj.track3 / 100
+local x = dir * w * 0.085 * shake * math.cos(7 * math.pi * t)
+local y = h * 0.065 * shake * math.sin(9 * math.pi * t + 0.6)
+local angle = dir * obj.track2 * power * math.cos(3 * math.pi * t)
+local c = math.abs(math.cos(math.rad(angle)))
+local s = math.abs(math.sin(math.rad(angle)))
+local a, b = w + 2 * math.abs(x), h + 2 * math.abs(y)
+local zoom = math.max(1 + 0.85 * power, (c*a+s*b)/w, (s*a+c*b)/h)
 
--- 回転と振動で画面の端が欠けないよう、必要な倍率を求める。
-local w, h = math.max(1, obj.w), math.max(1, obj.h)
-local r = math.rad(angle)
-local c, s = math.abs(math.cos(r)), math.abs(math.sin(r))
-local x, y = 1 + 2 * math.abs(dx), 1 + 2 * math.abs(dy)
-local zoom = math.max(1 + extra, c*x + s*y*h/w, c*y + s*x*w/h)
-obj.draw(dx*w, dy*h, 0, zoom, 1, 0, 0, angle)
+-- 画像そのものを変形し、後続の標準描画に渡す。
+obj.setoption("drawtarget","tempbuffer",w,h)
+obj.draw(x,y,0,zoom,1,0,0,angle)
+obj.load("tempbuffer")
+obj.effect("放射ブラー","範囲",24 * power * power,"X",0,"Y",0,"サイズ固定",1)

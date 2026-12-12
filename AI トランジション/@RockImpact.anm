@@ -1,37 +1,40 @@
 @ロック中央
---track0:拡大量%,0,180,68,1
---track1:回転角,-30,30,9,0.1
---track2:振動,0,100,55,1
---track3:鋭さ,0.5,4,1.6,0.1
+--track0:ズーム%,0,180,85,1
+--track1:回転角,-30,30,12,0.1
+--track2:振動,0,100,60,1
+--track3:鋭さ,0.5,4,1.3,0.1
 --check0:左右反転,0
--- フレームバッファ用。前後のカット境界を中央に置く。
-local n = math.max(1, math.floor(obj.totalframe + 0.5))
-local f = math.floor(obj.time * obj.framerate + 0.5)
-f = math.max(0, math.min(n - 1, f))
-if n < 3 or f == 0 or f == n - 1 then return end
-
--- 偶数尺は境界の両側、奇数尺は中央の1コマを最大にする。
-local side = math.floor(n / 2)
-local before = f < side
-local edge = math.min(f, n - 1 - f)
-local peak = math.floor((n - 1) / 2)
-local t = edge / peak
-local hit = t ^ obj.track3
-local dir = before and -1 or 1
+-- 素材より大きいレイヤー番号に置いたフレームバッファ用。
+local p = 0.5
+if obj.totaltime > 0 then p = math.min(1, math.max(0, obj.time / obj.totaltime)) end
+local t = math.abs(2*p-1)
+local hit = math.min(1, (1-t)/0.92) ^ obj.track3
+if hit <= 0 or (obj.track0 == 0 and obj.track1 == 0 and obj.track2 == 0) then return end
+local dir = p < 0.5 and -1 or 1
 if obj.check0 == true or obj.check0 == 1 then dir = -dir end
 
--- カット直前に振り込み、直後は反対方向に跳ね返す。
+-- 中央を挟んで逆向きに振り、回転させた範囲を元画像から切り出す。
+local w, h = obj.getpixel()
+local hw, hh = w/2, h/2
 local shake = hit * obj.track2 / 100
-local angle = dir * obj.track1 * hit * math.cos(5.5 * (1 - t))
-local d = peak - edge
-local dx = dir * shake * 0.11 * math.cos(2.7 * d)
-local dy = shake * 0.08 * math.sin(3.6 * d + 0.7)
-local extra = hit * obj.track0 / 100
-
--- 回転と振動で画面の端が欠けないよう、必要な倍率を求める。
-local w, h = math.max(1, obj.w), math.max(1, obj.h)
-local r = math.rad(angle)
-local c, s = math.abs(math.cos(r)), math.abs(math.sin(r))
-local x, y = 1 + 2 * math.abs(dx), 1 + 2 * math.abs(dy)
-local zoom = math.max(1 + extra, c*x + s*y*h/w, c*y + s*x*w/h)
-obj.draw(dx*w, dy*h, 0, zoom, 1, 0, 0, angle)
+local dx = dir * w * 0.085 * shake * math.cos(7 * math.pi * t)
+local dy = h * 0.065 * shake * math.sin(9 * math.pi * t + 0.6)
+local r = math.rad(dir * obj.track1 * hit * math.cos(3 * math.pi * t))
+local c, s = math.cos(r), math.sin(r)
+local a, b = hw + math.abs(dx), hh + math.abs(dy)
+local zoom = math.max(1 + hit * obj.track0 / 100,
+    (math.abs(c)*a + math.abs(s)*b)/hw, (math.abs(s)*a + math.abs(c)*b)/hh)
+local function uv(x,y)
+    x, y = x-dx, y-dy
+    return hw + (c*x+s*y)/zoom, hh + (c*y-s*x)/zoom
+end
+local u0,v0 = uv(-hw,-hh)
+local u1,v1 = uv( hw,-hh)
+local u2,v2 = uv( hw, hh)
+local u3,v3 = uv(-hw, hh)
+obj.setoption("drawtarget","tempbuffer",w,h)
+obj.drawpoly(-hw,-hh,0, hw,-hh,0, hw,hh,0, -hw,hh,0,
+             u0,v0,u1,v1,u2,v2,u3,v3,1)
+obj.load("tempbuffer")
+local blur = math.min(40, 0.3 * obj.track0) * hit * hit
+if blur >= 0.1 then obj.effect("放射ブラー","範囲",blur,"X",0,"Y",0,"サイズ固定",1) end
