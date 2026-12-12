@@ -1,0 +1,32 @@
+--track0:’·‚³F,1,60,6
+--track1:‹­“x,0,200,100
+--track2:‰ñ“],-30,30,9
+--track3:U“®,0,100,55
+--check0:‘Þo‘¤,0
+
+-- Distance from the cut, measured inside this clip.
+local outgoing = obj.check0 == 1 or obj.check0 == true
+local dir = outgoing and -1 or 1
+local f = outgoing and (obj.totalframe - 1 - obj.frame) or obj.frame
+local duration = math.min(obj.track0, math.max(1, obj.totalframe - 1))
+
+if f >= 0 and f < duration and obj.track1 > 0 then
+    local t = f / duration
+    local hit = (1 - t)^3 * obj.track1 / 100
+    local shake = hit * obj.track3 / 100
+    local angle = dir * obj.track2 * hit * math.cos(5.5 * t)
+    local dx = dir * shake * 0.11 * math.cos(2.7 * f)
+    local dy = shake * 0.08 * math.sin(3.6 * f + 0.7)
+
+    -- Cover the corners of a centered full-frame image during the kick.
+    local w, h = math.max(1, obj.w), math.max(1, obj.h)
+    local a = math.abs(math.rad(angle))
+    local c, s = math.abs(math.cos(a)), math.abs(math.sin(a))
+    local x, y = 1 + 2 * math.abs(dx), 1 + 2 * math.abs(dy)
+    local cover = math.max(c*x + s*y*h/w, c*y + s*x*w/h)
+    local scale = obj.zoom
+    obj.zoom = scale * math.max(cover, 1 + 0.68 * hit)
+    obj.rz = obj.rz + angle
+    obj.ox = obj.ox + dx * w * scale
+    obj.oy = obj.oy + dy * h * scale
+end
