@@ -1,0 +1,37 @@
+@ロック中央
+--track0:拡大量%,0,180,68,1
+--track1:回転角,-30,30,9,0.1
+--track2:振動,0,100,55,1
+--track3:鋭さ,0.5,4,1.6,0.1
+--check0:左右反転,0
+-- フレームバッファ用。前後のカット境界を中央に置く。
+local n = math.max(1, math.floor(obj.totalframe + 0.5))
+local f = math.floor(obj.time * obj.framerate + 0.5)
+f = math.max(0, math.min(n - 1, f))
+if n < 3 or f == 0 or f == n - 1 then return end
+
+-- 偶数尺は境界の両側、奇数尺は中央の1コマを最大にする。
+local side = math.floor(n / 2)
+local before = f < side
+local edge = math.min(f, n - 1 - f)
+local peak = math.floor((n - 1) / 2)
+local t = edge / peak
+local hit = t ^ obj.track3
+local dir = before and -1 or 1
+if obj.check0 == true or obj.check0 == 1 then dir = -dir end
+
+-- カット直前に振り込み、直後は反対方向に跳ね返す。
+local shake = hit * obj.track2 / 100
+local angle = dir * obj.track1 * hit * math.cos(5.5 * (1 - t))
+local d = peak - edge
+local dx = dir * shake * 0.11 * math.cos(2.7 * d)
+local dy = shake * 0.08 * math.sin(3.6 * d + 0.7)
+local extra = hit * obj.track0 / 100
+
+-- 回転と振動で画面の端が欠けないよう、必要な倍率を求める。
+local w, h = math.max(1, obj.w), math.max(1, obj.h)
+local r = math.rad(angle)
+local c, s = math.abs(math.cos(r)), math.abs(math.sin(r))
+local x, y = 1 + 2 * math.abs(dx), 1 + 2 * math.abs(dy)
+local zoom = math.max(1 + extra, c*x + s*y*h/w, c*y + s*x*w/h)
+obj.draw(dx*w, dy*h, 0, zoom, 1, 0, 0, angle)
