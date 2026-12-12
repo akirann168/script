@@ -1,0 +1,111 @@
+@‰J3D
+--track0:ŒÂ”,1,1000,50,1
+--track1:‘¬“x,-100,100,20
+--track2:”g–äŠ„‡,0,1000,400
+--track3:”ÍˆÍ,0,1000,200
+--dialog:“Vˆä‚ÌyÀ•W,start_y=-300;’n–Ê‚ÌyÀ•W,end_y=0;‰J‚ÌF/col,col="0xffffff";”g–ä‚ÌF/col,col_wave="0xffffff";”g–ä‚ÌŒ`ó/fig,fig_wave="‰~";”g–äŒ`ó×İÀŞÑ/chk,fig_wave_random=0;‰J‚Ì’·‚³,ame_length=30;‰J‚Ì‘¾‚³,ame_width=3;‰Jx‘¬“x,vec_x=0;‰Jz‘¬“x,vec_z=0;‰Jxz‘¬“xƒuƒŒ,bure=0;‰J‚Ú‚©‚µ,ame_bokasi=0;”g–ä‚ÉƒtƒF[ƒh/chk,check_fade=1;”g–ä‚Ì×²İ•,hamon_line=10;”g–äL‚ª‚è‘¬“x,hamon_vec=20;
+
+--x²ü‚è‰ñ“]ŠÖ”
+local function Rot_x(x,y,z,angle)
+ local x2,y2,z2
+ x2=x
+ y2=y*math.cos(angle)-z*math.sin(angle)
+ z2=y*math.sin(angle)+z*math.cos(angle)
+ return x2,y2,z2
+end
+--y²ü‚è‰ñ“]ŠÖ”
+local function Rot_y(x,y,z,angle)
+ local x2,y2,z2
+ x2=x*math.cos(angle)+z*math.sin(angle)
+ y2=y
+ z2=-x*math.sin(angle)+z*math.cos(angle)
+ return x2,y2,z2
+end
+--z²ü‚è‰ñ“]ŠÖ”
+local function Rot_z(x,y,z,angle)
+ local x2,y2,z2
+ x2=x*math.cos(angle)-y*math.sin(angle)
+ y2=x*math.sin(angle)+y*math.cos(angle)
+ z2=z
+ return x2,y2,z2
+end
+
+--‘S‰ñ“]
+local function Rot(x,y,z,rx,ry,rz)
+ local x2,y2,z2
+ x2,y2,z2=Rot_z(x,y,z,rz)
+ x2,y2,z2=Rot_y(x2,y2,z2,ry)
+ x2,y2,z2=Rot_x(x2,y2,z2,rx)
+ return x2,y2,z2
+end
+
+local function loop(val,min,max)
+ local range=max-min-1
+ local count=0
+ while val<min or val>max do
+  if val<min then val=val+range end
+  if val>max then val=val-range end
+  count=count+1
+  if count>10000 then --‚È‚ñ‚©‚Ì”q‚Éƒ‹[ƒv‚ª–³ŒÀ‚ÉŒJ‚è•Ô‚³‚ê‚½‚çaviutl‚ª~‚Ü‚é
+   break
+  end
+ end
+ return val
+end
+
+local num=obj.track0
+local vector=obj.track1
+local dir=obj.track2
+local x,y,z=0,0,0
+
+local end_y2=end_y+obj.track2
+local hamon_range=end_y2-end_y
+local ame_xz_range=bure
+
+local x_range=obj.track3
+local z_range=obj.track3
+local y_range=end_y2-start_y
+local r_range=obj.track3
+local th_range=180
+
+local time=obj.frame
+local vec_x_p,vec_z_p
+
+local FIG={"‰~","lŠpŒ`","OŠpŒ`","ŒÜŠpŒ`","˜ZŠpŒ`","¯Œ^"}
+
+  obj.load("figure","‰~",col,10)
+
+for i=0,num do
+
+ vec_x_p,vec_z_p=obj.rand(-ame_xz_range,ame_xz_range,6,i),obj.rand(-ame_xz_range,ame_xz_range,7,i)
+
+  x=loop(obj.rand(-x_range,x_range,1,i)+(vec_x+vec_x_p)*time,-x_range,x_range)
+  z=loop(obj.rand(-z_range,z_range,3,i)+(vec_z+vec_z_p)*time,-z_range,z_range)
+
+  y=loop((obj.rand(-y_range,y_range,2,i)+vector*time),start_y,end_y2)
+
+ if y-ame_length/2<end_y then --‹ó’†‚Ì‰J
+   obj.load("figure","‰~",col,ame_length)
+  if y+ame_length/2>end_y then
+   obj.effect("ƒNƒŠƒbƒsƒ“ƒO","‰º",((y+ame_length/2)-end_y))
+  end
+   obj.setoption("billboard",1)
+   obj.aspect=1-ame_width/ame_length
+   obj.effect("‚Ú‚©‚µ","”ÍˆÍ",ame_bokasi)
+   obj.draw(x,y,z)
+ end
+ if y+ame_length/2>end_y then--”g–ä
+  
+  if fig_wave_random==1 then
+   fig_wave=FIG[obj.rand(1,6,i,1)]
+  end
+
+  obj.load("figure",fig_wave,col_wave,hamon_line*2+hamon_vec*y/100,hamon_line)
+  if check_fade==1 then
+   obj.draw(x,end_y,z,1,(end_y2-y)/hamon_range,90)
+  else
+   obj.draw(x,end_y,z,1,1,90)
+  end
+ end
+
+end

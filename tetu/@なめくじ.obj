@@ -1,0 +1,110 @@
+@なめくじ
+--track0:モード,1,3,1,1
+--track1:幅,1,10000,20
+--track2:座標,-1000,1000,0
+--track3:長さ(%),0,1000,100
+--dialog:色/col,color=0xffffff;細かさ,N=100;真ん中を合わせる/chk,c_m=0;上/chk,c_ue=1;下/chk,c_sita=1;(ﾓ3)先端の距離,D=10;横縦の大きさ,pos={100,50};
+
+local mode=obj.track0
+local haba=obj.track1/100
+local LL=obj.track3/100
+
+local ow=(pos[1])*LL
+local oh=pos[2]
+
+obj.setoption("drawtarget", "tempbuffer",math.abs(ow)+100, (math.abs(oh))*obj.zoom*4+haba*100)
+obj.setoption("blend", "alpha_add")
+obj.load("figure", "四角形", color, 1)
+
+local L_x=(obj.track2)*obj.w*(1-c_m)
+local Nw=LL*N
+local Nh=1
+
+local Wd=ow/(Nw)
+local Hd=oh/(Nh)
+
+local W=obj.w/Nw
+local H=obj.h/Nh
+
+local k0,k1
+
+obj.setanchor("pos",1)
+
+for i=0,Nw-1 do
+ for j=0,Nh-1 do
+
+   local C=Wd*2*math.pi*LL/ow
+   local p=L_x*2*math.pi*LL/ow
+
+--座標
+   local y0=math.sin(i*C+p)*oh
+   local y1=math.sin((i+1)*C+p)*oh
+
+--幅
+if(mode==1)then
+ k0=math.sin(i*C/2/LL)
+ k1=math.sin((i+1)*C/2/LL)
+elseif(mode==2)then
+ k0,k1=1,1
+elseif(mode==3)then
+ if(Nw<2*D)then
+   k0=math.sin(i*C/2/LL)
+   k1=math.sin((i+1)*C/2/LL)
+ else
+   Wd2=ow/(2*D)
+   C2=Wd2*2*math.pi*LL/ow
+  if(i<D)then
+   k0=math.sin(i*C2/2/LL)
+   k1=math.sin((i+1)*C2/2/LL)
+  elseif (i>(Nw-1-D))then
+   k0=math.sin((Nw-2*D-i)*C2/2/LL)
+   k1=math.sin((Nw-2*D-i-1)*C2/2/LL)
+  else
+   k0,k1=1,1
+  end
+ end
+end
+
+k0=k0*haba
+k1=k1*haba
+
+sita=c_ue
+ue=c_sita
+
+--draw座標
+ local x0d=i*(Wd)-ow/2
+ local x1d=(i+1)*(Wd)-ow/2
+ local x2d=x1d
+ local x3d=x0d
+ local y0d=y0+Hd*k0/2*ue
+ local y1d=y1+Hd*k1/2*ue
+ local y2d=y1-Hd*k1/2*sita
+ local y3d=y0-Hd*k0/2*sita
+
+--draw前の座標
+ local x0=i*W
+ local x1=(i+1)*W
+ local x2=x1
+ local x3=x0
+ local y0=j*H
+ local y1=y0
+ local y2=(j+1)*H
+ local y3=y2
+
+obj.drawpoly(
+x0d,	y0d,	0,
+x1d,	y1d,	0,
+x2d,	y2d,	0,
+x3d,	y3d,	0,      
+x0,	y0,
+x1,	y1,
+x2,	y2,
+x3,	y3
+)
+
+ end
+end
+
+obj.load("tempbuffer")
+obj.cx=obj.cx-L_x-ow/2
+obj.ox=(obj.ox-ow/2*(c_m))/obj.zoom

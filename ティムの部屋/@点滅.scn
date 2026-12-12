@@ -1,0 +1,160 @@
+@点滅
+--track0:間隔,1,50,1,1
+--track1:ブラー,0,50,0
+--dialog:間隔変化,KH=0
+--check0:うっすら,0
+t=obj.getvalue("scenechange")
+obj.copybuffer("tmp","frm")
+obj.copybuffer("cache:02","tmp")
+obj.copybuffer("cache:01","obj")
+F=obj.totalframe+1
+f=obj.frame+1
+K=math.floor((obj.track0+KH)*(1-f/F)+obj.track0*f/F)
+FK=math.floor(F/K)
+fK=math.floor(f/K)
+if(FK%2==1) then
+	H=0
+else
+	H=1
+end
+if not obj.check0 then
+	if(fK%2==H) then
+		obj.copybuffer("obj","cache:02")
+		obj.effect("放射ブラー","範囲",obj.track1*(1-(fK-1)/(FK-1)))
+		obj.draw()
+	else
+		obj.copybuffer("obj","cache:01")
+		obj.effect("放射ブラー","範囲",obj.track1*(1-(fK-1)/(FK-1)))
+		obj.draw()
+	end
+else
+	if(t<0.5) then
+		if(fK%2==H) then
+			obj.copybuffer("obj","cache:01")
+			obj.effect("放射ブラー","範囲",obj.track1*(1-(fK-1)/(FK-1)))
+			obj.draw()
+			obj.copybuffer("obj","cache:02")
+			obj.effect("放射ブラー","範囲",obj.track1*(1-(fK-1)/(FK-1)))
+			obj.draw(0,0,0,1,0.5*(1-fK/FK*2)+fK/FK*2)
+		else
+			obj.copybuffer("obj","cache:01")
+			obj.effect("放射ブラー","範囲",obj.track1*(1-(fK-1)/(FK-1)))
+			obj.draw()
+		end
+	else
+		if(fK%2==H) then
+			obj.copybuffer("obj","cache:02")
+			obj.effect("放射ブラー","範囲",obj.track1*(1-(fK-1)/(FK-1)))
+			obj.draw()
+		else
+			obj.copybuffer("obj","cache:02")
+			obj.effect("放射ブラー","範囲",obj.track1*(1-(fK-1)/(FK-1)))
+			obj.draw()
+			obj.copybuffer("obj","cache:01")
+			obj.effect("放射ブラー","範囲",obj.track1*(1-(fK-1)/(FK-1)))
+			obj.draw(0,0,0,1,(1-(fK-FK/2)/FK*2)+0.5*(fK-FK/2)/FK*2)
+		end
+	end
+end
+
+
+@軽音!!風
+--track0:速度,0,200,100
+--track1:角度,0,360,45
+--dialog:色/col,color=0xffffff;乱数,ran=1;水玉数,tama=20;背景チェンジ/chk,hai=0;背景パス,path=[[]]
+t=obj.getvalue("scenechange")
+
+
+R=(((obj.screen_w)^2+(obj.screen_h)^2)^0.5)/2
+Rx=-R*math.cos(math.rad(obj.track1))
+Ry=R*math.sin(math.rad(obj.track1))
+obj.copybuffer("tmp","frm")
+obj.copybuffer("cache:1","tmp")
+obj.copybuffer("cache:2","obj")
+w,h=obj.getpixel()
+if(hai==0) then
+	obj.load("figure","背景",0x0)
+	obj.draw()
+else
+	obj.load("movie",path)
+	w1,h1=obj.getpixel()
+	if(w/h<w1/h1) then
+		max1=h1
+		max2=h
+	else
+		max1=w1
+		max2=w
+	end
+	max3=max2/max1
+	obj.drawpoly(-w1/2*max3,-h1/2*max3,0,w1/2*max3,-h1/2*max3,0,w1/2*max3,h1/2*max3,0,-w1/2*max3,h1/2*max3,0)
+end
+for i=1,tama*10 do
+	xvec=(obj.track0+obj.rand(0,obj.track1,i,ran))*math.cos(math.rad(obj.track1))*5
+	yvec=(-obj.track0-obj.rand(0,obj.track1,i,ran))*math.sin(math.rad(obj.track1))*5
+	x=obj.rand(-w*2,w*2,i,ran*3)
+	y=obj.rand(-h*2,h*2,i,ran*7)
+	obj.load("figure","円",color,obj.rand(100,400,i,ran*11))
+	obj.draw(x+t*xvec,y+t*yvec)
+end
+obj.copybuffer("obj","cache:2")
+obj.setoption("dst","tmp",w*3,h*3)
+obj.draw()
+obj.effect("反転","左右反転",1)
+obj.draw(w)
+obj.draw(-w)
+obj.effect("反転","上下反転",1)
+obj.draw(w,h)
+obj.draw(-w,h)
+obj.draw(w,-h)
+obj.draw(-w,-h)
+obj.effect("反転","左右反転",1)
+obj.draw(0,h)
+obj.draw(0,-h)
+obj.load("tempbuffer")
+obj.setoption("dst","frm")
+if(t<=0.3) then
+	obj.effect("マスク","X",obj.rand(-w/11*6,w/11*6,ran,0),"Y",obj.rand(-h/11*6,h/11*6,ran,0),"サイズ",obj.screen_w*(1-t/0.3)+obj.rand(300,400,ran,0)*t/0.3,"type",1)
+	obj.effect("単色化","color",color,"強さ",100*t/0.3,"輝度を保持する",0)
+	if(t<=0.2) then
+		obj.draw()
+	else
+		obj.draw(xvec*(t-0.2)/0.8,yvec*(t-0.2)/0.8)
+	end
+elseif(0.3<t) then
+	obj.effect("マスク","X",obj.rand(-w/11*6,w/11*6,ran,0),"Y",obj.rand(-h/11*6,h/11*6,ran,0),"サイズ",obj.rand(300,400,ran,0),"type",1)
+	obj.effect("単色化","color",color,"強さ",100,"輝度を保持する",0)
+	obj.draw(xvec*(t-0.2)/0.8,yvec*(t-0.2)/0.8)
+end
+obj.load("figure","円")
+obj.copybuffer("obj","cache:1")
+obj.setoption("dst","tmp",w*3,h*3)
+obj.draw()
+obj.draw(0,h,0,1,1,0,180,180)
+obj.draw(0,-h,0,1,1,0,180,180)
+obj.draw(w,0,0,1,1,0,180,0)
+obj.draw(-w,0,0,1,1,0,180,0)
+obj.load("tempbuffer")
+if(t>0.2)then
+	tt=t-0.2
+	ttt=t-0.5
+	tttt=t-0.7
+	if(t<=0.5) then
+		obj.effect("単色化","color",color,"強さ",100,"輝度を保持する",0)
+		elseif(0.5<t and t<=0.92) then
+		obj.effect("単色化","color",color,"強さ",100*(1-ttt/0.42),"輝度を保持する",0)
+	else
+		obj.effect("単色化","color",color,"強さ",0,"輝度を保持する",0)
+	end
+	if(t>0.7) then
+		obj.effect("マスク","サイズ",300*(1-tttt/0.3)+4/3*math.max(w,h)*tttt/0.3,"type",1)
+	else
+		obj.effect("マスク","サイズ",300,"type",1)
+	end
+	obj.setoption("dst","frm")
+	obj.setoption("blend",0)
+	if(t<=0.9) then
+		obj.draw(Rx*(1-tt/0.7),Ry*(1-tt/0.7))
+	else
+		obj.draw()
+	end
+end

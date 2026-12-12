@@ -1,0 +1,440 @@
+@斜めパネル
+--track0:角度,-75,75,25,1
+--track1:中央保持%,0,40,10,1
+--track2:鋭さ,0.5,3,1.1,0.01
+--track3:差し色幅%,0,30,10,1
+--check0:左右反転,0
+--dialog:主色/col,col1=0x34465E;差し色/col,col2=0xF4D9A6;
+-- 画面全体用。フレームバッファの中央に映像のカットを置く。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+if t <= 0 then return end
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local hw,hh = w/2,h/2
+local hold = obj.track1/100
+local function clamp(v) return math.max(0,math.min(1,v)) end
+local p = clamp(t/(1-hold))
+local function smooth(v)
+    v = clamp(v)
+    return v*v*(3-2*v)
+end
+local function ease(v) return smooth(v)^obj.track2 end
+local function stagger(d) return ease((p-d)/(1-d)) end
+local function tint(c, fallback)
+    if type(c) ~= "number" then return fallback end
+    return math.floor(math.max(0,math.min(16777215,c)))
+end
+local main = tint(col1,0x34465E)
+local accent = tint(col2,0xF4D9A6)
+local edge = obj.track3/100
+local flip = obj.check0 and -1 or 1
+-- 先に元のフレームを描画し、その上から不透明な図形を重ねる。
+obj.draw()
+local function load(c) obj.load("figure","四角形",c,1) end
+local function quad(x1,y1,x2,y2,x3,y3,x4,y4)
+    obj.drawpoly(x1,y1,0,x2,y2,0,x3,y3,0,x4,y4,0)
+end
+local function rect(l,u,r,d)
+    if r-l > 0.001 and d-u > 0.001 then quad(l,u,r,u,r,d,l,d) end
+end
+-- アクセントは主色より先に広がり、後から消える。
+local function extra(v) return clamp(v+edge*math.sin(math.pi*v)) end
+local a = obj.track0*math.pi/180
+local c,s = math.cos(a),math.sin(a)
+local ex = math.abs(c)*hw+math.abs(s)*hh+4
+local ey = math.abs(s)*hw+math.abs(c)*hh+4
+local function panel(v)
+    if v <= 0 then return end
+    local sign = (before and 1 or -1)*flip
+    local l,r = -ex,-ex+2*ex*v
+    if sign < 0 then l,r = -r,-l end
+    quad(l*c+ey*s,l*s-ey*c,r*c+ey*s,r*s-ey*c,
+         r*c-ey*s,r*s+ey*c,l*c-ey*s,l*s+ey*c)
+end
+local v = ease(p)
+load(accent); panel(extra(v))
+load(main); panel(v)
+
+@レイヤースライド
+--track0:角度,-180,180,0,1
+--track1:中央保持%,0,40,10,1
+--track2:鋭さ,0.5,3,1.1,0.01
+--track3:差し色幅%,0,30,18,1
+--check0:方向反転,0
+--dialog:主色/col,col1=0x34465E;差し色/col,col2=0xF4D9A6;
+-- 画面全体用。フレームバッファの中央に映像のカットを置く。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+if t <= 0 then return end
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local hw,hh = w/2,h/2
+local hold = obj.track1/100
+local function clamp(v) return math.max(0,math.min(1,v)) end
+local p = clamp(t/(1-hold))
+local function smooth(v)
+    v = clamp(v)
+    return v*v*(3-2*v)
+end
+local function ease(v) return smooth(v)^obj.track2 end
+local function stagger(d) return ease((p-d)/(1-d)) end
+local function tint(c, fallback)
+    if type(c) ~= "number" then return fallback end
+    return math.floor(math.max(0,math.min(16777215,c)))
+end
+local main = tint(col1,0x34465E)
+local accent = tint(col2,0xF4D9A6)
+local edge = obj.track3/100
+local flip = obj.check0 and -1 or 1
+-- 先に元のフレームを描画し、その上から不透明な図形を重ねる。
+obj.draw()
+local function load(c) obj.load("figure","四角形",c,1) end
+local function quad(x1,y1,x2,y2,x3,y3,x4,y4)
+    obj.drawpoly(x1,y1,0,x2,y2,0,x3,y3,0,x4,y4,0)
+end
+local function rect(l,u,r,d)
+    if r-l > 0.001 and d-u > 0.001 then quad(l,u,r,u,r,d,l,d) end
+end
+-- アクセントは主色より先に広がり、後から消える。
+local function extra(v) return clamp(v+edge*math.sin(math.pi*v)) end
+local a = obj.track0*math.pi/180
+local c,s = math.cos(a),math.sin(a)
+local ex = math.abs(c)*hw+math.abs(s)*hh+4
+local ey = math.abs(s)*hw+math.abs(c)*hh+4
+local function panel(v)
+    if v <= 0 then return end
+    local l,r = -ex,-ex+2*ex*v
+    if (before and 1 or -1)*flip < 0 then l,r = -r,-l end
+    quad(l*c+ey*s,l*s-ey*c,r*c+ey*s,r*s-ey*c,
+         r*c-ey*s,r*s+ey*c,l*c-ey*s,l*s+ey*c)
+end
+local v = ease(p)
+load(accent); panel(extra(v))
+load(math.floor((main%256+accent%256)/2)+256*math.floor((math.floor(main/256)%256+math.floor(accent/256)%256)/2)+65536*math.floor((math.floor(main/65536)+math.floor(accent/65536))/2)); panel(clamp(v+edge*0.45*math.sin(math.pi*v)))
+load(main); panel(v)
+
+@スプリットドア
+--track0:中心位置%,-40,40,0,1
+--track1:中央保持%,0,40,10,1
+--track2:鋭さ,0.5,3,1.1,0.01
+--track3:差し色幅%,0,30,12,1
+--check0:上下方向,0
+--dialog:主色/col,col1=0x34465E;差し色/col,col2=0xF4D9A6;
+-- 画面全体用。フレームバッファの中央に映像のカットを置く。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+if t <= 0 then return end
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local hw,hh = w/2,h/2
+local hold = obj.track1/100
+local function clamp(v) return math.max(0,math.min(1,v)) end
+local p = clamp(t/(1-hold))
+local function smooth(v)
+    v = clamp(v)
+    return v*v*(3-2*v)
+end
+local function ease(v) return smooth(v)^obj.track2 end
+local function stagger(d) return ease((p-d)/(1-d)) end
+local function tint(c, fallback)
+    if type(c) ~= "number" then return fallback end
+    return math.floor(math.max(0,math.min(16777215,c)))
+end
+local main = tint(col1,0x34465E)
+local accent = tint(col2,0xF4D9A6)
+local edge = obj.track3/100
+local flip = obj.check0 and -1 or 1
+-- 先に元のフレームを描画し、その上から不透明な図形を重ねる。
+obj.draw()
+local function load(c) obj.load("figure","四角形",c,1) end
+local function quad(x1,y1,x2,y2,x3,y3,x4,y4)
+    obj.drawpoly(x1,y1,0,x2,y2,0,x3,y3,0,x4,y4,0)
+end
+local function rect(l,u,r,d)
+    if r-l > 0.001 and d-u > 0.001 then quad(l,u,r,u,r,d,l,d) end
+end
+-- アクセントは主色より先に広がり、後から消える。
+local function extra(v) return clamp(v+edge*math.sin(math.pi*v)) end
+local function door(v)
+    if v <= 0 then return end
+    local a,b = hw+3,hh+3
+    if obj.check0 then a,b = b,a end
+    local mid = a*obj.track0/100
+    local left = -a+(a+mid)*v
+    local right = a-(a-mid)*v
+    if obj.check0 then
+        rect(-b,-a,b,left+1); rect(-b,right-1,b,a)
+    else
+        rect(-a,-b,left+1,b); rect(right-1,-b,a,b)
+    end
+end
+local v=ease(p)
+load(accent); door(extra(v))
+load(main); door(v)
+
+@サークルワイプ
+--track0:中心移動%,-80,80,30,1
+--track1:中央保持%,0,40,10,1
+--track2:鋭さ,0.5,3,1.1,0.01
+--track3:差し色幅%,0,30,15,1
+--check0:上下方向,0
+--dialog:主色/col,col1=0x34465E;差し色/col,col2=0xF4D9A6;
+-- 画面全体用。フレームバッファの中央に映像のカットを置く。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+if t <= 0 then return end
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local hw,hh = w/2,h/2
+local hold = obj.track1/100
+local function clamp(v) return math.max(0,math.min(1,v)) end
+local p = clamp(t/(1-hold))
+local function smooth(v)
+    v = clamp(v)
+    return v*v*(3-2*v)
+end
+local function ease(v) return smooth(v)^obj.track2 end
+local function stagger(d) return ease((p-d)/(1-d)) end
+local function tint(c, fallback)
+    if type(c) ~= "number" then return fallback end
+    return math.floor(math.max(0,math.min(16777215,c)))
+end
+local main = tint(col1,0x34465E)
+local accent = tint(col2,0xF4D9A6)
+local edge = obj.track3/100
+local flip = obj.check0 and -1 or 1
+-- 先に元のフレームを描画し、その上から不透明な図形を重ねる。
+obj.draw()
+local function load(c) obj.load("figure","四角形",c,1) end
+local function quad(x1,y1,x2,y2,x3,y3,x4,y4)
+    obj.drawpoly(x1,y1,0,x2,y2,0,x3,y3,0,x4,y4,0)
+end
+local function rect(l,u,r,d)
+    if r-l > 0.001 and d-u > 0.001 then quad(l,u,r,u,r,d,l,d) end
+end
+-- アクセントは主色より先に広がり、後から消える。
+local function extra(v) return clamp(v+edge*math.sin(math.pi*v)) end
+local cx,cy=0,0
+local sign=before and 1 or -1
+if obj.check0 then cy=hh*obj.track0/100*sign else cx=hw*obj.track0/100*sign end
+local rmax=math.sqrt((hw+math.abs(cx))^2+(hh+math.abs(cy))^2)+8
+local function circle(v,c)
+    if v <= 0 then return end
+    local r=rmax*v
+    obj.load("figure","円",c,256)
+    quad(cx-r,cy-r,cx+r,cy-r,cx+r,cy+r,cx-r,cy+r)
+end
+local v=ease(p)
+circle(extra(v),accent)
+circle(v,main)
+
+@ダイヤモンド
+--track0:縦横比%,40,250,100,1
+--track1:中央保持%,0,40,10,1
+--track2:鋭さ,0.5,3,1.1,0.01
+--track3:差し色幅%,0,30,12,1
+--check0:中心左右移動,0
+--dialog:主色/col,col1=0x34465E;差し色/col,col2=0xF4D9A6;
+-- 画面全体用。フレームバッファの中央に映像のカットを置く。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+if t <= 0 then return end
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local hw,hh = w/2,h/2
+local hold = obj.track1/100
+local function clamp(v) return math.max(0,math.min(1,v)) end
+local p = clamp(t/(1-hold))
+local function smooth(v)
+    v = clamp(v)
+    return v*v*(3-2*v)
+end
+local function ease(v) return smooth(v)^obj.track2 end
+local function stagger(d) return ease((p-d)/(1-d)) end
+local function tint(c, fallback)
+    if type(c) ~= "number" then return fallback end
+    return math.floor(math.max(0,math.min(16777215,c)))
+end
+local main = tint(col1,0x34465E)
+local accent = tint(col2,0xF4D9A6)
+local edge = obj.track3/100
+local flip = obj.check0 and -1 or 1
+-- 先に元のフレームを描画し、その上から不透明な図形を重ねる。
+obj.draw()
+local function load(c) obj.load("figure","四角形",c,1) end
+local function quad(x1,y1,x2,y2,x3,y3,x4,y4)
+    obj.drawpoly(x1,y1,0,x2,y2,0,x3,y3,0,x4,y4,0)
+end
+local function rect(l,u,r,d)
+    if r-l > 0.001 and d-u > 0.001 then quad(l,u,r,u,r,d,l,d) end
+end
+-- アクセントは主色より先に広がり、後から消える。
+local function extra(v) return clamp(v+edge*math.sin(math.pi*v)) end
+local ratio=obj.track0/100
+local cx=0
+if obj.check0 then cx=(before and -1 or 1)*hw*0.35 end
+local rmax=hw+math.abs(cx)+hh/ratio+6
+local function diamond(v)
+    if v <= 0 then return end
+    local r=rmax*v
+    quad(cx,-r*ratio,cx+r,0,cx,r*ratio,cx-r,0)
+end
+local v=ease(p)
+load(accent); diamond(extra(v))
+load(main); diamond(v)
+
+@連続ブラインド
+--track0:分割数,2,24,7,1
+--track1:中央保持%,0,40,10,1
+--track2:鋭さ,0.5,3,1.1,0.01
+--track3:差し色幅%,0,30,16,1
+--check0:縦帯にする,0
+--dialog:主色/col,col1=0x34465E;差し色/col,col2=0xF4D9A6;
+-- 画面全体用。フレームバッファの中央に映像のカットを置く。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+if t <= 0 then return end
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local hw,hh = w/2,h/2
+local hold = obj.track1/100
+local function clamp(v) return math.max(0,math.min(1,v)) end
+local p = clamp(t/(1-hold))
+local function smooth(v)
+    v = clamp(v)
+    return v*v*(3-2*v)
+end
+local function ease(v) return smooth(v)^obj.track2 end
+local function stagger(d) return ease((p-d)/(1-d)) end
+local function tint(c, fallback)
+    if type(c) ~= "number" then return fallback end
+    return math.floor(math.max(0,math.min(16777215,c)))
+end
+local main = tint(col1,0x34465E)
+local accent = tint(col2,0xF4D9A6)
+local edge = obj.track3/100
+local flip = obj.check0 and -1 or 1
+-- 先に元のフレームを描画し、その上から不透明な図形を重ねる。
+obj.draw()
+local function load(c) obj.load("figure","四角形",c,1) end
+local function quad(x1,y1,x2,y2,x3,y3,x4,y4)
+    obj.drawpoly(x1,y1,0,x2,y2,0,x3,y3,0,x4,y4,0)
+end
+local function rect(l,u,r,d)
+    if r-l > 0.001 and d-u > 0.001 then quad(l,u,r,u,r,d,l,d) end
+end
+-- アクセントは主色より先に広がり、後から消える。
+local function extra(v) return clamp(v+edge*math.sin(math.pi*v)) end
+local count=math.max(2,math.floor(obj.track0+0.5))
+local a,b=hw+3,hh+3
+if obj.check0 then a,b=b,a end
+local function strips(isaccent)
+    for i=0,count-1 do
+        local j=before and i or (count-1-i)
+        local v=stagger(0.38*j/(count-1))
+        if isaccent then v=extra(v) end
+        if v>0 then
+            local u=-b+2*b*i/count-1
+            local d=-b+2*b*(i+1)/count+1
+            local l,r=-a,-a+2*a*v
+            if (i%2==1) ~= (not before) then l,r=-r,-l end
+            if obj.check0 then rect(u,l,d,r) else rect(l,u,r,d) end
+        end
+    end
+end
+load(accent); strips(true)
+load(main); strips(false)
+
+@タイルモザイク
+--track0:横分割数,2,16,8,1
+--track1:中央保持%,0,40,10,1
+--track2:鋭さ,0.5,3,1.1,0.01
+--track3:差し色幅%,0,30,20,1
+--check0:順序反転,0
+--dialog:主色/col,col1=0x34465E;差し色/col,col2=0xF4D9A6;
+-- 画面全体用。フレームバッファの中央に映像のカットを置く。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+if t <= 0 then return end
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local hw,hh = w/2,h/2
+local hold = obj.track1/100
+local function clamp(v) return math.max(0,math.min(1,v)) end
+local p = clamp(t/(1-hold))
+local function smooth(v)
+    v = clamp(v)
+    return v*v*(3-2*v)
+end
+local function ease(v) return smooth(v)^obj.track2 end
+local function stagger(d) return ease((p-d)/(1-d)) end
+local function tint(c, fallback)
+    if type(c) ~= "number" then return fallback end
+    return math.floor(math.max(0,math.min(16777215,c)))
+end
+local main = tint(col1,0x34465E)
+local accent = tint(col2,0xF4D9A6)
+local edge = obj.track3/100
+local flip = obj.check0 and -1 or 1
+-- 先に元のフレームを描画し、その上から不透明な図形を重ねる。
+obj.draw()
+local function load(c) obj.load("figure","四角形",c,1) end
+local function quad(x1,y1,x2,y2,x3,y3,x4,y4)
+    obj.drawpoly(x1,y1,0,x2,y2,0,x3,y3,0,x4,y4,0)
+end
+local function rect(l,u,r,d)
+    if r-l > 0.001 and d-u > 0.001 then quad(l,u,r,u,r,d,l,d) end
+end
+-- アクセントは主色より先に広がり、後から消える。
+local function extra(v) return clamp(v+edge*math.sin(math.pi*v)) end
+local nx=math.max(2,math.floor(obj.track0+0.5))
+local ny=math.max(2,math.min(24,math.floor(nx*h/w+0.5)))
+local tw,th=w/nx,h/ny
+local function tiles(isaccent)
+    for y=0,ny-1 do
+        for x=0,nx-1 do
+            local d=(x+y)/(nx+ny-2)
+            if (not before) ~= obj.check0 then d=1-d end
+            local v=stagger(d*0.48)
+            if isaccent then v=extra(v) end
+            if v>0 then
+                local cx=-hw+(x+0.5)*tw
+                local cy=-hh+(y+0.5)*th
+                local rx=(tw/2+1.5)*v
+                local ry=(th/2+1.5)*v
+                rect(cx-rx,cy-ry,cx+rx,cy+ry)
+            end
+        end
+    end
+end
+load(accent); tiles(true)
+load(main); tiles(false)

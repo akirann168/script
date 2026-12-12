@@ -1,0 +1,200 @@
+@跳ね返るボール
+--track0:静止閾値,0,1000,300
+--track1:←→減衰,0,100,80
+--track2:↑↓減衰,0,100,80
+--track3:表示,0,1,0
+--dialog:重力,ay=1;先端を表示する/chk,checkA=1;先端形状/fig,figA="円";先端の色/col,colA=0xffffff;先端のサイズ,sizeA=20;軌跡を表示する/chk,checkK=1;軌跡の形状/fig,figB="円";軌跡の色/col,kisekicol=0xffffff;軌跡のサイズ,kisekiB=10;軌跡の残像数,znum=100;軌跡透明度差,alpK=5;pos,pos={-100,-100,100,100,1,1};
+x=0
+y=0
+z=0
+vz=0
+az=0
+ax=0
+FR=znum
+alpKK=0
+KV=8
+stop=obj.track0/100
+C1=obj.track2/100
+C2=obj.track1/100
+N1=9
+N2=3
+num=3
+size=10
+X={}
+Y={}
+
+--関数宣言
+function drawp(x,y)
+obj.load("figure","円",0xffffff,size)
+obj.draw(x,y,0)
+end
+
+function drawl(x0,y0,x1,y1,b,al)
+   obj.load("figure","四角形")
+	sita=math.pi/2+math.atan2((x1-x0),(y1-y0))
+
+x0=x0-b*math.sin(sita)
+x1=x1-b*math.sin(sita)
+x2=x1+b*math.sin(sita)
+x3=x0+b*math.sin(sita)
+y0=y0-b*math.cos(sita)
+y1=y1-b*math.cos(sita)
+y2=y1+b*math.cos(sita)
+y3=y0+b*math.cos(sita)
+
+  obj.drawpoly(
+x0,y0,0,
+x1,y1,0,
+x2,y2,0,
+x3,y3,0,
+0,0,
+obj.w,0,
+obj.w,obj.h,
+0,obj.h,
+al
+)
+
+end
+
+function drawsq(x0,y0,x1,y1)
+obj.load("figure","四角形",0xffffff)
+obj.drawpoly(
+x0,y0,0,
+x1,y0,0,
+x1,y1,0,
+x0,y1,0,
+0,0,
+obj.w,0,
+obj.w,obj.h,
+0,obj.h,
+0.5
+)
+
+cx=(x0+x1)/2
+cy=(y0+y1)/2
+size=10
+obj.setfont("MS ゴシック",size,0,0x000000)
+obj.load("text","物体のいられる範囲")
+obj.draw(cx,cy,0)
+end
+
+-----------------------------------------
+--アンカー表示領域--------------------------
+if(obj.track3==0)then
+obj.setanchor("pos",num)
+
+for i=0,2 do
+	X[i] = pos[i*2+1]
+	Y[i] = pos[i*2+2]
+end
+	VPX=pos[5]
+	VPY=pos[6]
+
+vx=(VPX-x)/KV
+vy=(VPY-y)/KV
+
+drawsq(X[0],Y[0],X[1],Y[1])
+obj.load("figure","円",0xff0000,size)
+obj.draw(x,y,z)
+obj.load("figure","四角形",0xffffff,size)
+B=3
+drawl(x-B/2,y-B/2,VPX-B/2,VPY-B/2,B,0.5)
+obj.load("figure","円",0xffffff,size)
+
+end
+-----------------------------------------
+for i=0,num-1 do
+	X[i] = pos[i*2+1]
+	Y[i] = pos[i*2+2]
+end
+	VPX=pos[5]
+	VPY=pos[6]
+
+vx=(VPX-x)/KV
+vy=(VPY-y)/KV
+
+kabeR=X[1]
+kabeL=X[0]
+jimen=Y[1]
+tenjou=Y[0]
+
+o={x,y,z,vx,vy,vz,ax,ay,az}
+to={x,y,z,vx,vy,vz,ax,ay,az}
+
+--frame番号が増えていくごとに計算回数が増える・・
+for i=1,obj.frame do
+
+for j=1,N2 do
+
+o[j]=o[j]+to[j+3]
+o[j+3]=o[j+3]+to[j+6]
+if o[2]>jimen then
+o[2]=jimen
+o[5]=-C1*o[5]
+o[4]=C2*o[4]
+end
+
+if o[2]<tenjou then
+o[2]=tenjou
+o[5]=-C1*o[5]
+o[4]=C2*o[4]
+end
+
+if o[1]>kabeR then
+o[1]=kabeR
+o[5]=C1*o[5]
+o[4]=-C2*o[4]
+end
+
+if o[1]<kabeL then
+o[1]=kabeL
+o[5]=C1*o[5]
+o[4]=-C2*o[4]
+end
+
+V=math.sqrt(o[5]*o[5]+o[4]*o[4])
+
+if(ax>0)then
+JLx=math.abs(o[1]-kabeR)
+elseif(ax==0)then
+JLx=0
+elseif(ax>0)then
+JLx=math.abs(o[1]-kabeL)
+end
+
+if(ay<0)then
+JLy=math.abs(o[2]-tenjou)
+elseif(ay==0)then
+JLy=0
+elseif(ay>0)then
+JLy=math.abs(o[2]-jimen)
+end
+
+if(math.abs(V)<stop and JLx<stop*3 and JLy<stop*3)then
+o[4]=0
+o[5]=0
+end
+
+end
+
+for i=1,N1 do
+to[i]=o[i]
+end
+
+if(kisekiB>0 and checkK==1 and i>(obj.frame-FR))then
+	alpKK=alpKK+alpK
+	if(alpKK>100)then
+		alpKK=100
+	end
+	obj.load("figure",figB,kisekicol,kisekiB)
+	obj.draw(o[1],o[2],o[3],1,alpKK/100)
+end
+
+end
+
+obj.effect()
+
+if(obj.track3==1 and checkA==1)then
+obj.load("figure",figA,colA,sizeA)
+obj.draw(o[1],o[2],o[3])
+end

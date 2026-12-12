@@ -1,0 +1,90 @@
+@トーナメント
+--track0:横幅,0,5000,500
+--track1:縦幅,0,5000,500
+--track2:対戦数,0,10,5,1
+--track3:線の太さ,0,100,5,1
+--dialog:線の色/col,col="0xffffff";シードの番号,seed_number={1,2,3};
+
+local WIDE=obj.track0
+local HEIGHT=obj.track1
+local N=obj.track2
+local bold=obj.track3
+seed=0
+
+local function draw_line_2D(x0,y0,x1,y1,bold)
+
+ obj.load("figure","四角形",col,1)
+
+ local th=math.atan2((y1-y0),(x1-x0))
+ local px,py=bold*math.cos(-th+math.pi/2)/2,bold*math.sin(-th+math.pi/2)/2
+ 
+ obj.drawpoly(
+	x0+px,y0-py,0,
+	x0-px,y0+py,0,
+	x1-px,y1+py,0,
+	x1+px,y1-py,0,
+	0	,0, 
+	obj.w	,0, 
+	obj.w	,obj.h, 
+	0	,obj.h)
+
+end
+
+local function draw_U_obj(wide,height,bold,x,y)
+
+ draw_line_2D(x-wide/2-bold/2,y,x+wide/2+bold/2,y,bold)
+ draw_line_2D(x-wide/2,y,x-wide/2,y+height,bold)
+ draw_line_2D(x+wide/2,y,x+wide/2,y+height,bold)
+
+end
+
+local function draw_tonament_obj(wide,height,bold,x,y,N,L,R)
+
+ local I_am_seed=0
+
+ if N==1 then
+  
+  seed=seed+1
+
+  for i=1,#seed_number do
+   if seed_number[i]==seed then
+    I_am_seed=1
+   end
+  end
+
+ end
+
+ if I_am_seed==1 then
+  draw_line_2D(x,y-1,x,y+height,bold)-- -1はつなぎ目補正
+ else
+
+  draw_U_obj(wide,height,bold,x,y)
+  N=N-1
+
+  if N>0 then
+   draw_tonament_obj(wide/2,height,bold,x-wide/2,y+height,N,L+1,R)
+   draw_tonament_obj(wide/2,height,bold,x+wide/2,y+height,N,L,R+1)
+  end 
+ end
+end
+
+local function calc_wide(WIDE,N)
+ local wide= WIDE*((1-1/2)/(1-(1/2)^N))
+ return wide
+end
+
+local function draw_tonament(WIDE,HEIGHT,bold,N)
+
+ local wide,height=calc_wide(WIDE,N),HEIGHT/(N+1)
+ local x,y=0,height-HEIGHT/2
+
+ draw_line_2D(x,y,x,y-height,bold)
+ draw_tonament_obj(wide,height,bold,x,y,N,0,0)
+
+end
+
+obj.setoption("drawtarget", "tempbuffer", WIDE+bold, HEIGHT+bold)
+
+draw_tonament(WIDE,HEIGHT,bold,N)
+
+obj.load("tempbuffer")

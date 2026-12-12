@@ -1,0 +1,88 @@
+--track0:%,0,100,50
+--track1:隙間,0,10000,5
+--track2:横,0,10000,30
+--track3:縦,0,10000,30
+--dialog:図形/fig, local figure_name="四角形";ライン幅,local line_width=4000;行数,local line_num=1;列数,local array_num=5;反転/chk,local reflection=0;ランダム出現/chk,local random_order=0;ランダムシード, local random_seed=1;回転[deg], local rotation=0;ディレイ[%], local delay=0;重なり[%], local overlap=0;色, local color_array={0xffffff};
+
+local function rotation2D(x, y, rad)
+	local new_x = math.cos(rad)*x + math.sin(rad)*y
+	local new_y = -math.sin(rad)*x + math.cos(rad)*y
+
+	return new_x, new_y
+end
+
+local type = obj.track0
+local speed = obj.track1
+local size = obj.track2
+local size2 = obj.track3
+local space = obj.track1
+local sep_num = line_num * array_num
+
+local child_total_progress = 1 / sep_num 
+local child_total_progress_overlap = child_total_progress + overlap / 100 * child_total_progress
+local delay_progress = delay / 100 * child_total_progress
+local progress = obj.track0 / 100 + (child_total_progress_overlap + delay_progress) * obj.track0 / 100
+
+local child_progresses = {}
+
+local order = {}
+
+for i=1, sep_num do
+	order[i] = i
+end
+
+if random_order==1 then
+	for n=1, 10 do
+		for i=1, sep_num do
+			local tmp = order[i]
+			local c_index =  obj.rand(1, sep_num, random_seed+i, 1)
+			order[i] = order[c_index]
+			order[c_index] = tmp
+		end
+	end
+end
+
+-- Set child_totaltimes, child_progresses
+for i=1,sep_num do
+
+	if reflection==0 then
+		child_progresses[i] = (progress - (child_total_progress+delay_progress) * (i-1))/child_total_progress_overlap
+		child_progresses[i] = math.min(math.max(child_progresses[i], 0),1)
+	else
+		child_progresses[i] = (progress - child_total_progress * ((sep_num-i)))/child_total_progress_overlap
+		child_progresses[i] = math.min(math.max(child_progresses[i], 0),1)
+	end
+end
+
+obj.setoption("drawtarget", "tempbuffer", (size+space)*array_num-space, (size2+space)*line_num-space)
+
+for i=1,sep_num do
+
+	local W = size
+	local H = size2
+	local w = W * child_progresses[order[i]]
+	local h = H * child_progresses[order[i]]
+	local x_base = ((i-1) % array_num) * (W+space) - (W+space) * (array_num-1) / 2
+	local y_base = math.floor((i-1) / array_num)  * (H+space) - (H+space) * (line_num-1) / 2
+
+	local color_index =  (i-1) % #color_array + 1
+
+	obj.load("figure",figure_name,color_array[color_index],100,line_width)
+
+	--rotation
+	local rotation_rad = rotation / 180 * math.pi * (i-1)
+
+	local x0, y0 = rotation2D (-w/2, -h/2, rotation_rad)
+	local x1, y1 = rotation2D (w/2, -h/2, rotation_rad)
+	local x2, y2 = rotation2D (w/2, h/2, rotation_rad)
+	local x3, y3 = rotation2D (-w/2, h/2, rotation_rad)
+
+	obj.drawpoly(
+	x_base+x0,	y_base+y0,	0, 
+	x_base+x1,	y_base+y1,	0, 
+	x_base+x2,	y_base+y2,	0, 
+	x_base+x3,	y_base+y3,	0, 
+	0,0, obj.w,0, obj.w,obj.h, 0,obj.h)
+end
+
+obj.load("tempbuffer")

@@ -1,0 +1,72 @@
+[vo.0]
+_name=図形
+サイズ=200
+縦横比=0.0
+ライン幅=4000
+type=2
+color=ffffff
+name=
+[vo.1]
+_name=アニメーション効果
+track0=100.00
+track1=0.00
+track2=0.00
+track3=0.00
+check0=1
+type=0
+filter=0
+name=Set > [Geometry]@GEN-VERTEX
+param=local xn=10;local yn=10;local replicate=0;local rep_scl=100;local layer=nil;local front=1;local top=1;local side=1;
+[vo.2]
+_name=アニメーション効果
+track0=300.00
+track1=0.00
+track2=0.00
+track3=360.00
+check0=0
+type=0
+filter=0
+name=Model > Disc@GEN-VERTEX
+param=local rep_scl=100;local pos={0,0,0};local rot={0,0,0};local displace=0;disp_map=0;local disp_ofs=0;
+[vo.3]
+_name=アニメーション効果
+track0=0.00
+track1=40.00
+track2=0.00
+track3=0.00
+check0=0
+type=0
+filter=0
+name=Model > [ModelMorph]@GEN-VERTEX
+param=local seed=1;local fade=1;local order=0;
+[vo.4]
+_name=アニメーション効果
+track0=100.00
+track1=1.00
+track2=0.00
+track3=100.00
+check0=0
+type=0
+filter=0
+name=Render > [Line+Dot]@GEN-VERTEX
+param=local linemode=0;local maxnum=4;local dosort=0;local vanishfade=50;local delay=0;local bl_l=0;local drawdot=1;local ops=100;local size=10;local bl_d=0;
+[vo.5]
+_name=アニメーション効果
+track0=50.00
+track1=50.00
+track2=80.00
+track3=200.00
+check0=1
+type=0
+filter=2
+name=Render > [Faces]@GEN-VERTEX
+param=local pat=0;ambcol=0x3e3e3e;local shininess=6;vanishfade=50;local normcolor=0;local blend=4;
+[vo.6]
+_name=標準描画
+X=0.0
+Y=0.0
+Z=0.0
+拡大率=100.00
+透明度=0.0
+回転=0.00
+blend=0

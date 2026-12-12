@@ -1,0 +1,50 @@
+@â~å`Ç…ï¿ÇÒÇæµÃﬁºﬁ™∏ƒ
+--track0:±ΩÕﬂ∏ƒî‰,-100,100,0
+--track1:îºåa,0,1000,100
+--track2:âÒì],-3600,3600,0
+--track3:êî,2,500,10
+--dialog:ª≤Ωﬁ,size=10;êF/col,color="0xffffff";å`/fig,figure="éläpå`";◊≤›ïù,line=4000;
+
+local phi=math.rad((obj.track0+100)/2*90/100)
+local r=obj.track1
+local RR=obj.track2
+local N=obj.track3
+local theta=(2*math.pi)/N
+local P,L,R,RZ
+
+local w=size+r
+local h=w
+
+obj.setoption("dst","tmp",w*2,h*2)
+
+for i=1,N do
+
+ obj.load("figure",figure,color,size,line)
+ P=phi
+ L=size
+ R=r
+ RZ=math.rad(RR)
+
+local X=R*math.cos(i*theta)
+local Y=R*math.sin(i*theta)
+
+local x0d=X+L*math.cos(i*theta+P+RZ)
+local x1d=X+L*math.cos(i*theta+(-P)+RZ)
+local x2d=X+L*math.cos(i*theta+(math.pi+P)+RZ)
+local x3d=X+L*math.cos(i*theta+(math.pi-P)+RZ)
+local y0d=Y+L*math.sin(i*theta+P+RZ)
+local y1d=Y+L*math.sin(i*theta+(-P)+RZ)
+local y2d=Y+L*math.sin(i*theta+(math.pi+P)+RZ)
+local y3d=Y+L*math.sin(i*theta+(math.pi-P)+RZ)
+ 
+obj.drawpoly(
+x0d,	y0d,	0,
+x1d,	y1d,	0,
+x2d,	y2d,	0,
+x3d,	y3d,	0
+)
+end
+
+obj.load("tempbuffer")
+
+

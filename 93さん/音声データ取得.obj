@@ -1,0 +1,455 @@
+--[[
+
+音声の指定の帯域を取り出したりするのをサポートするカスタムオブジェクトです。
+アンカーポイントで取り出したい帯域と音量の範囲を指定します。
+スクリプト制御用です。
+
+また音声データlink.traで使用します。
+トラックバーの移動方法で音声データlinkを指定します。
+0なら選択部分の平均値、1以上なら選択部分の特定の帯域指定です。
+トラックバーの値は左側が音量最小、右が音量最大時に出る値です。
+
+]]
+
+-------------------------------------------------------
+--音声データ取得
+-------------------------------------------------------
+--track0:AMP,0,300,100
+--track1:Size,0,10,4,1
+--track2:Editor,0,3,2,1
+--check0:Logarithmic,0
+--dialog:Smooth/chk,local smooth=1;OutputLimitter/chk,local limitter=1;Resolution[0/3],local resolution=1;FrameOffset,local frame=0;FreqRange,local frequency_range={30,14400};Range,pos={-256,0,256,-100};Shuffle,local shuffle=0;
+--変数指定,local vname="";
+
+-- rikky_moduleが無いと結局動作しないけれど無い場合でもエラーメッセージを簡単に出せるのでpcallを使ってrequire
+local ok,func = true,rikky_module
+if not rikky_module then
+	ok,func = pcall(require,"rikky_module")
+end
+if not ok then
+	obj.setfont("koruri",20)
+	obj.load("<#eb3838>rikky_module.dll が見つかりません<#>\n"..
+	"rikky_module.dllは「拡張編集plugin」<#eb3838>(exedit.auf)<#>と\n同じフォルダーへ入れる事を推奨します。")
+else
+	local version = rikky_module.getinfo("version",2)
+	if (tonumber(version) < 1.1) then
+		obj.setfont("koruri",20)
+		obj.load("<#eb3838>rikky_module.dllのバージョンが古いと思われます<#>\n"..
+		"rikky_module.dllは(ver.1.1)以上を使用してください。")
+		ok = false
+	end
+end
+
+-- http://handasse.blogspot.com/2010/02/lua.html
+local function split(str, del)
+	if str=="" then return {} end
+	del = del or "[,/:]"
+	local p, nrep = str:gsub("%s*"..del.."%s*", "")
+	return { str:match((("%s*(.-)%s*"..del.."%s*"):rep(nrep).."(.*)")) }
+end
+
+local function Clamp(x) return (x<=0 and 0) or (x>=1 and 1) or x end
+local function Clamp_vec3(v) return {Clamp(v[1]),Clamp(v[2]),Clamp(v[3])} end
+local function Linear(t,a,b,A,B,nolimit)
+	if nolimit==1 then
+		return ((t-a)/(b-a)) * (B-A)+A
+	else
+		return Clamp((t-a)/(b-a)) * (B-A)+A
+	end
+end
+local function Lerp(a, b, t)
+	return a + (b - a) * t
+end
+
+local function Shuffle_tbl(tbl,seed)
+	local count = #tbl
+	math.randomseed(seed)
+	local j
+	for i = count,2,-1 do
+		j = math.random(i)
+		tbl[i], tbl[j] = tbl[j], tbl[i]
+	end
+	return tbl
+end
+
+local function round(x)
+	if (x>0) then
+		return math.floor(x+0.5)
+	else
+		return -math.floor(math.abs(x)+0.5)
+	end
+end
+
+local function Draw_rect(w,h,x,y,alp,col)
+	x,y,alp,col=(x or 0),(y or 0),(alp or 1),(col or 0xffffff)
+	w,h = w/2,h/2
+	obj.putpixel(0,0,col,alp)
+	obj.drawpoly(-w+x,-h+y,0, w+x,-h+y,0, w+x,h+y,0, -w+x,h+y,0)
+end
+
+local scl = obj.getvalue("zoom")*.01
+local hsv = {{8,89,84},{214,51,50}}
+local logarithmic = obj.check0
+local amp = obj.track0*scl
+local size = math.pow(2,obj.track1)
+local view = obj.track2
+if obj.track1==0 then size=1 end
+resolution = math.min(resolution,3)
+limitter = 1-limitter
+view = view or 0
+--func.audiobuffer(frame,type,position,channel,size,resolution,frequency_range)
+local channel, samplerate = func.audiobuffer()
+local lf = frequency_range[1]
+local hf = frequency_range[2]
+local tf = hf-lf
+local reso = (1024*2^resolution)
+local freq_sep = samplerate/reso
+local buffer_maxnum = reso/2
+Freq_sep = freq_sep+lf
+ --local type = {"PCM","FOUTIER","SPECTRUM","DECIBEL"}
+local buffer = {original={}, selected={},rms={}}
+AUDIOBUF = {}
+
+-- if not (time_update) then time_update=obj.frame end
+-- if  (time_update<obj.frame) then
+-- obj.copybuffer("tmp","frm")
+-- time_update=obj.frame
+-- end
+-- if (time_update>obj.frame) then time_update=obj.frame end
+
+
+local o_mean = 0
+local ch = "mono"
+if (smooth==1) then
+	local buf = {
+		{func.audiobuffer(frame-1,"spectrum","relative",ch,size,resolution,frequency_range)},
+		{func.audiobuffer(frame+0,"spectrum","relative",ch,size,resolution,frequency_range)},
+		{func.audiobuffer(frame+1,"spectrum","relative",ch,size,resolution,frequency_range)}
+	}
+	if (logarithmic) then
+		local N = 1/math.log(10001)
+		for i=1,#buf[1][1] do
+			local m = (buf[1][1][i]+buf[2][1][i]+buf[3][1][i])/3
+			local rms = math.sqrt(buf[1][1][i]^2+buf[2][1][i]^2+buf[3][1][i]^2)
+			buffer.original[i] = m
+			m = math.log(m+1)*N
+			buffer[i] = m
+			o_mean = o_mean + m
+			buffer.rms[i] = math.log(rms+1)*N
+		end
+	else
+		for i=1,#buf[1][1] do
+			local m = (buf[1][1][i]+buf[2][1][i]+buf[3][1][i])/3
+			local rms = math.sqrt(buf[1][1][i]^2+buf[2][1][i]^2+buf[3][1][i]^2)
+			buffer.original[i] = m
+			m = m/10000
+			buffer[i] = m
+			o_mean = o_mean + m
+			buffer.rms[i] = rms/10000
+		end
+	end
+else
+	local buf = func.audiobuffer(frame+0,"spectrum","relative",1,size,resolution,frequency_range)
+	buffer.original = buf
+	if (logarithmic) then
+		local N = 1/math.log(10001)
+		for i=1,#buf do
+			local m = buf[i]
+			m = math.log(m+1)*N
+			buffer[i] = m
+			o_mean = o_mean+m
+		end
+	else
+		for i=1,#buf do
+			local m = buf[i]/10000
+			buffer[i] = m
+			o_mean = o_mean + m
+		end
+	end
+end
+o_mean = o_mean/#buffer
+
+
+buffer.pcm = func.audiobuffer(frame,"pcm","relative",ch,#buffer,resolution,frequency_range)
+--pcm16bit = 2^16 = 65535 段階? (-32767 ~ 32767)
+local clipping = 1/32767--math.abs( buffer.pcm[1]/32767 )
+local tmp={}
+for i=1,#buffer.pcm do
+	buffer.pcm[i]= (buffer.pcm[i]*clipping)
+end
+
+-- 以下エディター選択範囲と描画===================================================
+
+-- エディタサイズ
+local sw = 512
+local pw = sw/2	* scl	-- エディタ全体幅
+local ph = amp  * scl -- エディタ高さ
+local w = sw/(size) * scl
+
+-- アンカーの設定
+pos = pos or {-pw,0,pw,-100}
+local is_setanchor = false
+if (view > 0) then
+	if #pos==2 then
+		local l1,l2 = pos[1],pos[2]
+		if not obj.getvalue("layer"..l1..".x") or not obj.getvalue("layer"..l2..".x") then
+			obj.setanchor("pos",2,"line","color","0x39ace4")
+			--is_setanchor = true
+		else
+			local tmp = {
+				obj.getvalue("layer"..l1..".x")-obj.x,
+				obj.getvalue("layer"..l1..".y")-obj.y,
+				obj.getvalue("layer"..l2..".x")-obj.x,
+				obj.getvalue("layer"..l2..".y")-obj.y
+			}
+			pos = tmp
+		end
+	else
+		obj.setanchor("pos",2,"line","color","0x39ace4")
+		is_setanchor = true
+	end
+end
+
+-- アンカー位置を元にデータの範囲を決める
+if size==1 then pos[1]=-pw; pos[3]=pw end
+local p = pos
+p[1] = round(pos[1]/w)*w * scl
+p[3] = round(pos[3]/w)*w * scl
+-- if (is_setanchor) and (size > 1) then
+-- 	rikky_module.setdialogparam("pos",p)
+-- end
+
+local low = math.min(p[1],p[3])
+local high = math.max(p[1],p[3])
+low = math.max(-pw,math.min(pw,low))
+high = math.max(-pw,math.min(pw,high))
+
+local L = math.floor((low+pw)/w)
+local H = math.ceil((high+pw)/w)
+if (H < L) then L,H = H,L  end
+H = math.max(1,H)
+L = math.min(H-1,math.max(0,L))
+
+local top = math.min(0,math.min(p[2],p[4]))*scl
+local bot = math.min(0,math.max(p[2],p[4]))*scl
+if (top-bot == 0) then top=bot+1 end
+
+local T = -top
+local B = -bot
+if (T < B) then B,T = T,B end
+
+local s_mean = 0
+local rms = 0
+local num = math.max(1,H-L)
+for i=1,num do
+	local m = buffer[L+i]
+	m = Linear(m*amp,B,T,0,1,limitter)
+	s_mean = s_mean + m
+	rms = rms + m*m
+	buffer.selected[i] = m
+end
+s_avr = s_mean^(1/num)
+RMS = math.sqrt(rms/num)
+s_mean = s_mean/num
+shuffle = shuffle or 0
+if (shuffle<0) then
+	buffer = Shuffle_tbl(buffer,shuffle)
+elseif (shuffle>0) then
+	buffer.selected = Shuffle_tbl(buffer.selected,shuffle)
+end
+
+-- 外部出力
+AUDIOBUF = buffer.selected -- 選択範囲
+AUDIOBUF.org = buffer.original -- オリジナル
+AUDIOBUF.pcm = buffer.pcm
+AUDIOBUF.mean = s_mean -- 平均値(選択範囲)
+AUDIOBUF.orgn = buffer -- オリジナル(正規化)
+AUDIOBUF.orga = o_mean -- 平均値(オリジナル(正規化))'
+AUDIOBUF.rms = buffer.rms -- RMS値
+
+local colorize = 1
+local Putcol = function(m,alp)
+	obj.putpixel(0,0,HSV(Linear(m,0,1,270,0),100,100),alp or 1)
+end
+if (colorize == 0) then
+	Putcol = function(m,alp) obj.putpixel(0,0,HSV(0,Linear(m,.8,1,0,100),80),alp or 1) end
+end
+
+local view,view_zoom = math.modf(view)
+if (view > 0) then
+	local org_col = 0xd52a1a
+	local sel_col = 0x1579d5
+	-- 背景枠
+	obj.load("figure","四角形",0x222222,1)
+	obj.drawpoly(-pw,-ph,0, pw,-ph,0, pw,0,0, -pw,0,0 ,0,0, 0,0, 0,0, 0,0,.2)
+	obj.putpixel(0,0,0xffffff,1)
+	obj.drawpoly(-pw+1,-ph,0, -pw,-ph,0, -pw,0,0, -pw+1,0,0 ,0,0, 0,0, 0,0, 0,0,.5)
+	obj.drawpoly(pw-1,-ph,0, pw,-ph,0, pw,0,0, pw-1,0,0 ,0,0, 0,0, 0,0, 0,0,.5)
+	obj.drawpoly(-pw,-ph-1,0, pw,-ph-1,0, pw,-ph,0, -pw,-ph,0 ,0,0, 0,0, 0,0, 0,0,.5)
+	-- Draw_rect(1,ph,pw-0.5,-ph/2,.5)
+	obj.setfont("inconsorata",20)
+	local rmsmode = 0
+	if (view >= 2) then
+		local buf = buffer
+		if rmsmode==1 then buf = buffer.rms end
+		for i=1,size do
+			local m = buf[i]
+			obj.load("figure","四角形",0xffffff,1)
+			obj.ox = -w*size/2-w
+			Putcol(m)
+			local x0,y0 = i*w,-m*amp
+			local x1,y1 = i*w+w,-m*amp
+			local x2,y2 = i*w+w,0
+			local x3,y3 = i*w,0
+			obj.drawpoly(x0,y0,0,x1,y1,0,x2,y2,0,x3,y3,0)
+			if (view_zoom > 0) then
+				local tcolor = {[0]="<#3400dd>%.2f","<#ffffff>%.2f","<#d52a1a>%.2f"}
+				tcolor = tcolor[math.ceil(math.min(m,1.1))]
+				rikky_module.textload(string.format(tcolor,m),0,3)
+				obj.ox=-w*size/2-w/2
+				obj.draw(x0,y0-10,0,view_zoom,1,0,0,-90)
+			end
+		end
+		--(buffer.selected)
+		obj.load("figure","四角形",0xffffff,1)
+		obj.alpha = 1
+		obj.ox = -(w*size/2)
+		obj.oy = (100 + 20)
+		local x0 = (w*num)
+		local y0 = -100
+		local gap = 2
+		if (obj.track1==8) then
+			gap=1
+		elseif (obj.track1>8) then
+			gap=0
+		end
+
+		--背景枠(selected)
+		obj.putpixel(0,0,0xff0055,1)
+		obj.putpixel(0,0,0x1579d5,1)
+		obj.drawpoly(0,y0,0,x0,y0+1,0, x0,0,0, 0,0,0, 0,0, 0,0, 0,0, 0,0,.2) --bg
+		obj.drawpoly(-1,1,0,x0,1,0, x0,0,0, -1,0,0) --bot
+		obj.drawpoly(x0,y0,0,x0+1,y0,0, x0+1,0,0, x0,0,0) --r
+		obj.drawpoly(0,y0,0, -1,y0,0, -1,0,0, 0,0,0) --l
+		obj.drawpoly(0,y0+1,0,x0,y0+1,0, x0,y0,0, 0,y0,0) -- top
+		obj.putpixel(0,0,0xedb21a,1)
+
+		-- スペクトラムバー(selected)
+		for i=0,num-1 do
+			local m = buffer.selected[i+1]
+			--obj.putpixel(0,0,HSV(Linear(m,0,1,270,0),100,100),1)
+			Putcol(m)
+			local x0,y0 = i*w + gap,	-m*100
+			local x1,y1 = i*w+w,		-m*100
+			local x2,y2 = i*w+w,		0
+			local x3,y3 = i*w + gap,	0
+			obj.drawpoly(x0,y0,0,x1,y1,0,x2,y2,0,x3,y3,0)
+		end
+		local vw=10*scl
+
+		-- 平均値バー(selected)
+		obj.putpixel(0,0,0xedb21a,1)
+		if s_mean>=1 then
+			obj.putpixel(0,0,0xd52a1a,1)
+		elseif s_mean<=0 then
+			obj.putpixel(0,0,0x00b6e3,1)
+		end
+		obj.drawpoly(0,-s_mean*100,0, x0,-s_mean*100,0, x0,-s_mean*100+1,0, 0,-s_mean*100+1,0, 0,0, 0,0, 0,0, 0,0,.9)
+		obj.drawpoly(-vw,-s_mean*100,0, -1,-s_mean*100,0, -1,0,0, -vw,0,0, 0,0, 0,0, 0,0, 0,0,.9)
+
+		-- 平均値バー(original)
+		obj.load("figure","四角形",0xedb21a,1)
+		if o_mean>=1 then obj.putpixel(0,0,0xd52a1a,1) end
+		obj.drawpoly(-pw,-o_mean*ph,0, pw,-o_mean*ph,0, pw,-o_mean*ph+1,0, -pw,-o_mean*ph+1,0, 0,0, 0,0, 0,0, 0,0,.9)
+		obj.drawpoly(-pw,-1,0, pw,-1,0, pw,0,0, -pw,0,0, 0,0, 0,0, 0,0, 0,0,.9)
+		obj.drawpoly(-pw-vw,-o_mean*ph,0, -pw,-o_mean*ph,0, -pw,0,0, -pw-vw,0,0, 0,0, 0,0, 0,0, 0,0,.9)
+		obj.drawpoly(pw+vw,-o_mean*ph,0, pw,-o_mean*ph,0, pw,0,0, pw+vw,0,0, 0,0, 0,0, 0,0, 0,0,.9)
+		if not (clipping < 1) then obj.putpixel(0,0,0xd52a1a,1) end
+		obj.drawpoly(pw+vw*2+2,-clipping*ph,0, pw+vw+2,-clipping*ph,0, pw+vw+2,0,0, pw+vw*2+2,0,0, 0,0, 0,0, 0,0, 0,0,.9)
+
+		local aligh,center = 0,3
+		rikky_module.textload("<#ffffff>num : "..#buffer.selected, aligh,center )
+		obj.draw(-pw,14+120,0,.8*1/scl)
+		if (s_mean >= 1) then
+			rikky_module.textload("<#d52a1a>mean of selected : "..("%.04f"):format(s_mean), aligh,center )
+		elseif (s_mean==0) then
+			rikky_module.textload("<#edb21a>mean of selected : "..("<#1797e8>%.04f no signals"):format(s_mean), aligh,center )
+		else
+			rikky_module.textload("<#edb21a>mean of selected : "..("%.04f"):format(s_mean), aligh,center )
+		end
+		obj.draw(-pw,34+120,0,.8*1/scl)
+		if (view>2) then
+			local text=""
+			if smooth==1 then text = "<#dfdfd9>AUDIOBUF.<#f94d3c>rms<#5ba6a5> -- RMS値[テーブル]" end
+			rikky_module.textload("<#dfdfd9>出力変数: \n"..
+			[[
+			<#dfdfd9>AUDIOBUF <#5ba6a5>     -- 選択範囲スペクトラム(正規化)[テーブル]
+			<#dfdfd9>AUDIOBUF.<#f94d3c>mean<#5ba6a5> -- 選択範囲平均値 [数値]
+
+			<#dfdfd9>AUDIOBUF.<#f94d3c>org<#5ba6a5> -- オリジナルスペクトラム[テーブル]
+			<#dfdfd9>AUDIOBUF.<#f94d3c>orgn<#5ba6a5> -- オリジナルスペクトラム(正規化)[テーブル]
+			<#dfdfd9>AUDIOBUF.<#f94d3c>orga<#5ba6a5> -- オリジナル平均値(正規化) [数値]
+			<#dfdfd9>AUDIOBUF.<#f94d3c>pcm<#5ba6a5> -- pcm[テーブル]
+			]]..text
+			,aligh,center
+		)
+		obj.draw(-pw,34+220,0,.8*1/scl)
+		end
+	else
+		obj.load("figure","四角形",0xffffff,1)
+		for i=1,size do
+			local m = buffer[i]
+			--obj.putpixel(0,0,HSV(Linear(m*amp,0,amp,250,-10),100,100),.7)
+			Putcol(m,.7)
+			m=-m*amp
+			local x0,y0 = i*w,m
+			local x1,y1 = i*w+w,m
+			local x2,y2 = i*w+w,0
+			local x3,y3 = i*w,0
+			obj.ox=-w*size/2-w
+			obj.drawpoly(x0,y0,0,x1,y1,0,x2,y2,0,x3,y3,0)
+		end
+		obj.load("figure","四角形",0xedb21a,1)
+		if (s_mean >= 1) then obj.load("figure","四角形",0xd52a1a,1) end
+		obj.drawpoly(-pw,-s_mean*ph,0, pw,-s_mean*ph,0, pw,-s_mean*ph+1,0, -pw,-s_mean*ph+1,0, 0,0, 0,0, 0,0, 0,0,.9)
+		obj.drawpoly(-pw,-1,0, pw,-1,0, pw,0,0, -pw,0,0, 0,0, 0,0, 0,0, 0,0,.9)
+		local aw=10
+		obj.drawpoly(-pw-aw,-s_mean*ph,0, -pw,-s_mean*ph,0, -pw,0,0, -pw-aw,0,0, 0,0, 0,0, 0,0, 0,0,.9)
+		obj.drawpoly(pw+aw,-s_mean*ph,0, pw,-s_mean*ph,0, pw,0,0, pw+aw,0,0, 0,0, 0,0, 0,0, 0,0,.9)
+
+		local aligh,center = 0,3
+		rikky_module.textload("<#ffffff>num : "..#buffer.selected, aligh,center )
+		obj.draw(-pw,14,0,.8*1/scl)
+		if (s_mean >= 1) then
+			rikky_module.textload("<#d52a1a>mean of selected : "..("%.04f"):format(s_mean), aligh,center )
+		elseif (s_mean==0) then
+			rikky_module.textload("<#edb21a>mean of selected : "..("<#1797e8>%.04f no signals"):format(s_mean), aligh,center )
+		else
+			rikky_module.textload("<#edb21a>mean of selected : "..("%.04f"):format(s_mean), aligh,center )
+		end
+		obj.draw(-pw,34,0,.8*1/scl)
+	end
+
+	-- 選択枠
+	obj.load("figure","四角形",0xd52a1a,1)
+	-- obj.setoption("blend",4,"force")
+	obj.drawpoly(low,top,0, high,top,0, high,bot,0, low,bot,0, 0,0, 0,0, 0,0, 0,0, .3)
+	obj.drawpoly(low,top,0, high,top,0, high,top-1,0, low,top-1,0, 0,0, 0,0, 0,0, 0,0, 1)
+	obj.drawpoly(low,bot,0, high,bot,0, high,bot+1,0, low,bot+1,0, 0,0, 0,0, 0,0, 0,0, 1)
+	obj.drawpoly(low,top,0, low+1,top,0, low+1,bot,0, low,bot,0, 0,0, 0,0, 0,0, 0,0, 1)
+	obj.drawpoly(high,top,0, high-1,top,0, high-1,bot,0, high,bot,0, 0,0, 0,0, 0,0, 0,0, 1)
+	-- obj.setoption("blend")
+
+	rikky_module.textload("<#fdfce1>"..("%.1f"):format(lf+freq_sep).." Hz",0,3)
+	local tw,th = obj.getpixel()
+	th=th*.6/2
+	obj.draw(-pw-th*scl,0,0,.6*1/scl,1,0,0,-90)
+	rikky_module.textload("<#fdfce1>"..("%.1f"):format(math.min(hf,samplerate)).." Hz",0,3)
+	obj.draw(pw+th*scl,0,0,.6*1/scl,1,0,0,-90)
+
+	-- rikky_module.textload("<#fdfce1><- low",0,3)
+	-- obj.draw(low,top-10,0,.6*1/scl,1,0,0,-90)
+	-- rikky_module.textload("<#fdfce1><- high",0,3)
+	-- obj.draw(high,top-10,0,.6*1/scl,1,0,0,-90)
+
+end

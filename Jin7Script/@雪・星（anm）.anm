@@ -1,0 +1,127 @@
+@雪（anm）
+--track0:個数,1,4000,300,1
+--track1:速度,-50,50,3
+--track2:方向,-50,50,0
+--track3:ゆらぎ幅,0,20,2
+--check0:カラフル化,0
+--dialog:サイズ,local size=30;色/col,local col=0xffff00;輝度を保持/chk,local br=1;ぼかし量,local bl=5;ゆらぎ速度,local f_speed=2;奥行き,local depth=15;XY回転/chk,local xyrd=0;Z回転速度ランダム化/chk,local rdch=0;回転速度,local rrz=0.5;チラつき,local ral=0;単一オブジェクト化/chk,local collect=0
+
+local w,h,n,s,sp,fs,fw,xs,se,sc,t,p,r,x,y,hh,ss,vv,rt,rz,al,rx,ry
+
+if( collect == nil ) then
+	collect = 0
+end
+if( collect == 1 ) then
+	obj.setoption("drawtarget","tempbuffer",obj.screen_w,obj.screen_h)
+end
+
+ obj.effect("ぼかし","範囲",bl)
+
+obj.effect()
+
+w = obj.screen_w/2 + obj.w
+h = obj.screen_h/2 + obj.h
+n = obj.track0
+s = obj.track1/10
+sp = obj.track2*obj.w
+s = s*obj.time
+fs = f_speed*obj.time*math.pi*2/10
+fw = obj.track3*obj.w
+xs = -w
+xe = w
+if( sp < 0 ) then
+	xe = xe-sp
+else
+	xs = xs-sp
+end
+
+for i=1,n do
+	if(rdch==1)then
+		rt	=obj.rand(-rrz*10,rrz*10,i,100)/10
+	else
+		rt	=rrz
+	end
+	rz	=obj.rand(-360,360,i,100)+360*rt*s
+
+	if(xyrd==1)then
+		rx	=obj.rand(-360,360,i,100)+360*rt*s
+		ry	=obj.rand(-360,360,i,100)+360*rt*s
+	else
+		rx	=0
+		ry	=0
+	end
+
+	sc = 1/(1+depth*i/n)
+	t = s*sc+obj.rand(0,1000,i,1000)/1000
+	p = math.floor(t)
+	t = t-p
+	r = fs+math.pi*2*obj.rand(0,1000,i,1001)/1000
+	x = obj.rand(xs,xe,i,p)+(math.sin(r)*fw+t*sp)*sc
+	y = t*h*2-h
+	if(obj.check0)then
+		hh,ss,vv=HSV(col) --h,s,v変換
+		ccol=HSV(hh+i*100,ss,vv)
+	obj.effect("単色化","color",ccol,"輝度を保持する",br)
+	else end
+	al	=math.max(0,1-(obj.rand(0,ral*10,i))/100)
+	obj.draw(x,y,0,sc*size/100,al,rx,ry,rz);
+end
+if( collect == 1 ) then
+	obj.load("tempbuffer")
+end
+
+---------------------------------------------------------------------------------------------------------------
+@星（anm）
+--track0:個数,1,4000,300
+--track1:速度,-50,50,6
+--track2:広がり,0,50,12
+--track3:奥行き,0,50,20
+--check0:カラフル化,0
+--dialog:ぼかし適用/chk,local bl=0;全体サイズ,size=15;色/col,local col=0xffff00;輝度を保持/chk,local br=1;フェードイン時間,local f_in=0.15;フェードアウト時間,local f_out=0.15;チラつき,local ral=0;全体回転,local rrz=0;
+
+local n,s,v,d,w,h,ow,oh,t,a,p,z,x,y,al,hh,ss,vv
+
+if(bl==1)then
+obj.effect("ぼかし","範囲",size/3)
+end
+obj.effect()
+n = obj.track0
+s = obj.track1
+v = obj.track2
+d = obj.track3
+w = obj.screen_w/2
+h = obj.screen_h/2
+ow = obj.w/2
+oh = obj.h/2
+if( d ~= 0 ) then
+	s = s/d
+end
+if( s ~= 0 ) then
+	f_in = f_in*s
+	f_out = f_out*s
+end
+s = s*obj.time
+for i=1,n do
+	t = s+i/n
+	p = math.floor(t)
+	t = t-p
+	z = (1-t)*d*1024-512
+	x = obj.rand(-w,w,i,p)*v
+	y = obj.rand(-h,h,i,p)*v
+	a = 1
+	if( t < f_in ) then
+		a = a*t/f_in
+	end
+	if( 1-t < f_out ) then
+		a = a*(1-t)/f_out
+	end
+	if(obj.check0)then
+		hh,ss,vv=HSV(col) --h,s,v変換
+		ccol=HSV(hh+i*100,ss,vv)
+	obj.effect("単色化","color",ccol,"輝度を保持する",br)
+	end
+	al=math.max(0,1-(obj.rand(0,ral*10,i))/100)
+	obj.drawpoly(x-ow,y-oh,z,x+ow,y-oh,z,x+ow,y+oh,z,x-ow,y+oh,z, 0,0,obj.w,0,obj.w,obj.h,0,obj.h, a*al)
+	obj.rz=obj.time/obj.totaltime*(rrz*360)
+	obj.zoom=size/100
+end

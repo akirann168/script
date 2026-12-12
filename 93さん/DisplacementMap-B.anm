@@ -1,0 +1,243 @@
+--[[
+
+	フレームバッファや指定のレイヤーのオブジェクトを直接変形ソースにする
+	ディスプレイスメントマップです。
+
+	※ 怪しいうんちく
+
+		ディスプレイスメントマップは「別に用意した画像」(以下MAPイメージ)のRGBデータを元に現在のイメージを変形させるフィルタです。
+		R(赤)G(緑)が使用されB(青)は無関係で、回転変形はR(赤)のみ使用されるようです。
+
+		またMAPイメージの不透明度は単純にエフェクトの強度として使われます。(=MAPイメージの透明部分は変形に使われない)
+		フィルタにあるディスプレイスメントマップは初期状態だとMAPイメージとして図形がセットされています。
+		もちろんテクスチャーを読み込ませたり、シーンを読み込ませたりして使用できるようになっています。
+		--------------------------------------------------------------------------------
+
+	スクリプト化の意味
+
+		ディスプレイスメントマップはMAPイメージとして図形や外部画像の読み込み、シーンの選択ができますが
+		フィルタを調整しながらMAPイメージを自作するとなるとアニメーションや微調整の為にシーンを行ったり来たりと中々に面倒です。
+		このスクリプトは他のレイヤーを直接読み込んだり、フレームバッファを使用できるようにしてあります。
+		カメラ制御下でなければレイヤーの位置や拡大、回転等も大体リンクできるので多少演出に使える場面もあるかもしれません。
+		他のレイヤーを使用した場合はエフェクトも含めて使えるので
+		グラデーションやノイズ、ぼかしにシャープ、斜めクリッピングにマスク等活用すると色々な変形が楽しめます。
+		--------------------------------------------------------------------------------
+
+	ノイズフィルタをマップに使う場合
+
+		拡張編集のノイズは「アルファ値と乗算」と「輝度を乗算」があります。
+		「アルファ値と乗算」は透明度を変化させるので単純にエフェクトの強度変化として使えます。
+		ノイズの強度を100以上にしないと完全な透明部分は発生しません。
+
+		「輝度を乗算」は暗くするので強度としてつかえますが R成分とB成分が一様に増減するため
+		左右に分散させるように歪ませたい、と思っても何方かへ偏って移動してしまいます。
+
+		これを回避するには暗い部分を赤に、明るい部分を緑に変化させれば良いのですが
+		拡張編集の初期機能では難しいようです。
+		これにはティムさんの「色調調整セットver5」にあるトライトーンが有効で
+		ハイライトを赤色、シャドウを緑色に設定する事で明暗を赤緑に変換してくるので解決します。
+		有り難いですね！
+		「色調調整セットver5」 http://www.nicovideo.jp/watch/sm21178949
+		--------------------------------------------------------------------------------
+
+
+--以下説明 ----------------------------------------------------------------------
+
+	X/zoom
+	Y/aspect
+		ダイアログの変型方法の番号により機能が変化します。
+
+		● 変形方法 : 0 (移動変形) ●
+
+		X/zoom   : 横移動  >> R成分 0～127を右、128～255を左へ移動。
+		Y/aspect : 縦移動  >> G成分 0～127を下、128～255を上へ移動。
+
+
+		● 変形方法 : 1 (拡大変形) ●
+
+		X/zoom   : 拡大縮小 >> R成分を(横へ拡大+縦を圧縮) + G成分を(縦に拡大+横を圧縮)  = (RGが同じ値なら単純に拡大)
+		Y/aspect : MAP画像の縦横比
+
+
+		● 変形方法 : 2 (回転変形) ●
+
+		X/zoom   : 回転 >> R値0～127を反時計回り、 R値128～255を時計回り。 ※R情報のみ使用します
+		Y/aspect : 使用しません
+
+
+	適用度
+		変型強度を一括変更。
+		100で最大ですがMAPイメージの透明度が1未満の場合は100以上に上げる事で不透明度を加算します。
+
+
+	サイズ
+		MAP画像のサイズを変更します。
+		サイズを-1にするとサイズが自動でフィットします。(縦横比も変更されます)
+
+
+	MAPのフィルタを反映
+		MAPレイヤーを指定している場合にチェックをすると
+		フィルタやスクリプトを含めてレイヤーを呼び出します
+		元のレイヤーのフィルタが有効/無効にかかわらず全て実行されるので注意して下さい。
+		ある意味全て無効にしたまま使用できるとも言えます。
+
+		※複数描画するようなものや、仮想バッファを使用しているスクリプトだと恐らく正しく動作しません。
+
+
+	変形方法
+		0 : 移動変形
+		1 : 拡大変形
+		2 : 回転変形
+
+
+	MAPレイヤー
+		MAPイメージをレイヤーで指定します。
+
+		0だとフレームバッファ (=現在のレイヤーまでに描画された、画面に映っている画像)
+		-1だと自分自身、
+		1以上はレイヤーを指定して呼び出します。
+		※obj.layerでも自分自身を使いますがこの場合「MAPのフィルタを反映」にチェックするとこのスクリプト自体が二重にかかる点に注意。
+
+		おまけ:文字列で指定するとrikky_module.imageで保存した画像のidを呼びます。文字が数字のみの場合は数値として扱われるので注意 ("1"は1に変換される)
+
+			-- スクリプト制御でrikky_moduleを使って画像を保存
+				require("rikky_module")        -- rikky_moduleを呼び出して使えるようにする
+				rikky_module.image("w","map0") -- image関数で"map0"という名前を付けて画像を保存する(名前は任意)
+
+			-- ダイアログの「MAPレイヤー」に保存した時に使った名前を入れるとMAPに使用できる
+				MAPレイヤー  "map0"
+
+	└ 位置反映
+		チェックをするとMAPレイヤーの移動、回転、拡大も反映します。カメラ制御には対応しません。
+		透明度は反映しませんので「ソースのフィルタを反映」と併用することで非表示なレイヤーをMAP画像として使えます。
+
+
+	オフスクリーン
+		オフスクリーン描画をしてから変形をします。
+		オブジェクト移動、拡大や変形による画像サイズの変化に柔軟に対応します。
+		小さな画像でも強制的にスクリーンサイズのオブジェクトになるので注意。
+
+
+	MAP表示
+		MAPイメージを半透明に重ねて表示します。確認用。
+		MAPレイヤーを指定している場合はフィルターを実行した状態で表示します。
+
+
+	適用度(script)
+		スクリプトを使って強度を変化させるのに使います。入力範囲は0～1。(トラックバーの適用度に乗算します)
+		透明度が変化するようなアニメーション効果、例えばTA標準登場などのフェード使用時に (1 - obj.alpha) なんて書くとTAディスプレイスメント登場、なんてことも。
+]]
+
+--track0:X/zoom,-3000,3000,0
+--track1:Y/aspect,-3000,3000,0
+--track2:適用度,0,200,100
+--track3:サイズ,-1,4000,1280,1
+--check0:MAPのフィルタを反映,0
+--dialog:変形方法[0/2],local calc=0;MAPレイヤー,local map=0;└ 位置反映/chk,local link=1;オフスクリーン/chk,local ofsc=0;ぼかし,local blur=0;MAP表示/chk,local view=0;適用度(script),local am=1;
+local ox,oy,oz,cx,cy,cz,al,zm,rx,ry,rz = obj.ox,obj.oy,obj.oz, obj.cx,obj.cy,obj.cz,obj.alpha,obj.zoom,obj.rx,obj.ry,obj.rz
+local abs = math.abs
+local sw,sh = obj.screen_w,obj.screen_h
+calc =  math.min(calc,2)
+local gv,layer = obj.getvalue,("layer"..map)
+local zoom = obj.getvalue("zoom")*0.01
+local param0 = obj.track0
+local param1 = obj.track1
+local amount = obj.track2*0.01 * (am or 1)
+local size   = obj.track3
+
+-- 元のイメージをcopybufferでキャッシュに一時退避
+obj.copybuffer("cache:ori_img","obj")
+
+-- MAP用のイメージを仮想バッファに描画する処理  =================================
+
+-- 描画先を仮想バッファに変更
+obj.setoption("dst","tmp",sw,sh)
+
+if (tostring(map)==map) then -- rikky_moduleのimageを呼び出し -------------------
+	local _,rikky_module = pcall(require,"rikky_module")
+	if (_) then
+		if map:find("[^%d]") then
+			rikky_module.image("r",map)
+		else
+			rikky_module.image("r",tonumber(map))
+		end
+		obj.draw(0,0,0,1,amount)
+	end
+elseif (map==0) then -- フレームバッファ ----------------------------------------
+	if (obj.num >= 2) then
+		-- 個別オブジェクトの場合はindexが0の時にキャッシュして再利用
+		if (obj.index==0) then
+			obj.copybuffer("cache:map_img","frm")
+		else
+			obj.copybuffer("obj","cache:map_img")
+		end
+	else
+		obj.copybuffer("obj","frm")
+	end
+
+	if (ofsc==1) then
+		obj.draw(0,0,0,1,amount)
+	elseif (link==1) then
+		obj.draw(-obj.x-ox,-obj.y-oy,-obj.z,100/gv("zoom"),amount)
+	else
+		obj.draw(0,0,0,1,amount)
+	end
+elseif (map<0) then -- 自分自身を使用 -------------------------------------------
+	obj.draw(0,0,0,1,amount)
+elseif (map>0) then -- 任意レイヤーの呼び出し ------------------------------------
+	if not gv(layer..".x") then return end
+	if (obj.num>0) then
+		-- 個別オブジェクトの場合は最初だけ呼び出してキャッシュ(オブジェクトが多い場合は消える可能性あり)
+		if (obj.index==0) then
+			obj.load("layer",map,obj.check0)
+			obj.copybuffer("cache:map_img","obj")
+		else
+			obj.copybuffer("obj","cache:map_img")
+		end
+	else
+		obj.load("layer",map,obj.check0)
+	end
+	if (link==1) then
+			obj.draw(
+			gv(layer..".x"),gv(layer..".y"),gv(layer..".z"),
+			gv(layer..".zoom")*0.01,amount,
+			gv(layer..".rx"),gv(layer..".ry"),gv(layer..".rz")
+		)
+	else
+		obj.draw(0,0,0,1,amount)
+	end
+end
+
+-- 元の画像に戻してエフェクトを実行する =========================================================
+obj.copybuffer("obj","cache:ori_img")
+
+-- 描画先をフレームバッファに戻す
+obj.setoption("dst","frm")
+
+if (ofsc==1) then
+	obj.effect("オフスクリーン描画")
+	if (obj.index==0) then
+		obj.ox,obj.oy,obj.oz, obj.cx,obj.cy,obj.cz,obj.alpha,obj.zoom,obj.rx,obj.ry,obj.rz = ox,oy,oz,cx,cy,cz,al,zm,rx,ry,rz
+	end
+else
+	-- obj.effect("領域拡張","上",abs(param1),"下",abs(param1),"左",abs(param0),"右",abs(param0))
+	obj.ox,obj.oy,obj.oz, obj.cx,obj.cy,obj.cz,obj.alpha,obj.zoom,obj.rx,obj.ry,obj.rz = ox,oy,oz,cx,cy,cz,al,zm,rx,ry,rz
+end
+
+obj.effect("ディスプレイスメントマップ",
+	"calc"  ,calc,   -- 0(移動) / 1(拡大)  / 2(回転)
+	"param0",param0, -- 変形X  /  拡大変形 / 回転変形
+	"param1",param1, -- 変形Y  /  縦横比   /  なし
+	"X"     ,0.0,    -- MAPイメージの移動
+	"Y"     ,0.0,    -- MAPイメージの移動
+	"回転"  ,0.00,   -- MAPイメージの回転
+	"サイズ",((size<0 and 1) or obj.track3),
+	"縦横比",0.0,
+	"ぼかし",(blur or 0),
+	"name" ,"*tempbuffer", -- nil ⇒ 図形 / "*ファイルアドレス" ⇒ ファイルから選択 / ":数値" ⇒ シーン / "*tempbuffer" ⇒ 仮想バッファ
+	"type" ,0,             -- 数値("name"が未設定の場合。マップの図形の種類)
+	"mode" ,0,             -- 1⇒シーンの長さを合わせる / 2⇒シーンを逆再生 / 3⇒シーンの長さを合わせる+シーンを逆再生
+	"元のサイズに合わせる", ((size<0 and 1) or 0)
+)
+
+if view==1 then obj.draw() obj.copybuffer("obj","tmp") obj.draw(0,0,0,1,0.6) end

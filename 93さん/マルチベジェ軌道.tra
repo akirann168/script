@@ -1,0 +1,7 @@
+--param:1
+return Bezier_flow.Interpolation()
+
+--[[
+.tra内では拡張編集で発生させたグローバル変数を参照していた場合
+ スクリプトでobj.getvalueのtimeやobj.drawを使った場合動作しなくなるのは...仕様かも？
+  ]]

@@ -1,0 +1,61 @@
+--track0:ƒTƒCƒY,5,200,10
+--track1:ƒ^ƒCƒv,0,1,0,1
+--track2:ÄÞ¯Ä–¾“x,0,200,50
+--track3:ÄÞ¯Ä“§–¾“x,0,100,0
+--dialog:Œ³‰æ‘œ‚ð•\Ž¦/chk,local moto=1;ƒ‚ƒmƒNƒ‚É‚·‚é/chk,mono=0;ÄÞ¯Ä}Œ`(Ží—Þ)/fig,local fig="‰~";ÄÞ¯ÄŠg‘å—¦[%],local ss=100;ÄÞ¯Ä}Œ`‰ñ“][‹],local rr=0;•¶Žš/chk,local tex=0;•¶Žš(•¶Žš),local text="{";•¶Žš(font),local font="MS UI Gothic";
+
+local w=obj.w*100/obj.getvalue("zoom")
+local h=obj.h*100/obj.getvalue("zoom")
+local s=math.min(obj.track0,w,h)
+local type=obj.track1
+local bliteness=obj.track2
+local alpha = obj.track3/100
+local x={};y={};k={};o_col={};idx=0;
+
+local nx=math.floor(w/s/2)
+local ny=math.floor(h/s/2)
+for j=-ny-1,ny do
+  dot_y=h/2+(j+0.5)*s
+  y0=j*s
+  for i=-nx-1,nx do
+    if type==0 then
+      if j%2==0 then
+        dot_x=w/2+(i+0.5)*s
+        x0=i*s
+      else
+        dot_x=w/2+(i)*s
+        x0=(i-0.5)*s
+      end
+    elseif type==1 then
+      dot_x=w/2+(i+0.5)*s
+      x0=i*s
+    end
+    kido,cb,cr,alp=obj.getpixel(dot_x,dot_y,"yc")
+    color2=obj.getpixel(dot_x,dot_y,"col")
+    idx=idx+1; x[idx]=x0; y[idx]=y0;o_col[idx]=color2;
+  end
+end
+
+obj.setoption("dst","tmp",w,h)
+if moto==1 then obj.draw() end
+for i=1,idx do
+
+    sk=1
+    aa=1
+
+  if(sk>0 and aa>0) then    
+      col0=o_col[i]
+
+    if(tex<1) then
+      obj.load("figure",fig,col0,s*sk)
+    else
+      obj.setfont(font,s*sk,0,col0)
+      obj.load("text",text)
+    end
+
+    obj.effect("F’²•â³","–¾‚é‚³",bliteness)
+    obj.draw(x[i]+s/2,y[i]+s/2,0,ss/100,aa*(1-alpha),0,0,rr)
+  end
+end
+obj.load("tempbuffer")
+if mono==1 then obj.effect("’PF‰»") end

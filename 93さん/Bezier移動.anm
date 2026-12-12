@@ -1,0 +1,210 @@
+--[[
+	ベジェカーブを使ってオブジェクトの移動方向を決められます。
+	中間点を打つごとにアンカーが出てくる方式です。移動は勝手に行います。
+	打てる中間点の数はCubicが0の場合は10個まで、1の場合は7個までです。
+	Z方向には動作しないようにしてあります。
+
+	あまり役に立つことはないと思います。ｵｱﾏｰ
+]]
+
+
+--track0:Cubic,0,1,0,1
+--track1:scale,1,400,100
+--track2:rotate,-360,360,0
+--track3:View,0,3,2,1
+--check0:加減速,0
+--dialog:>,pA={0,0,0};>,pB={0,0,0}
+
+local anc3d = 0 -- 1なら3dアンカー化(バグりやすい)
+local is_cubic = (obj.track0==1)
+local scl    = obj.track1 * 0.01
+local rotate = obj.track2 * math.pi/180
+local view   = math.floor(obj.track3)
+
+local function clamp(x)
+	return (x<=0 and 0) or (x>=1 and 1) or x
+end
+
+local sinz,cosz = math.sin(rotate),math.cos(rotate)
+local function Rotz(v)
+	return {v[1]*cosz - v[2]*sinz, v[1]*sinz + v[2]*cosz, v[3] or 0}
+end
+
+local Bezier
+if (is_cubic) then
+	Bezier = function(t,p0,p1,p2,p3) -- Cubic_bezier
+		local k = (1-t)
+		return {
+			(p0[1]*k*k + (p1[1]*k + p2[1]*t)*3*t)*k + p3[1]*t*t*t,
+			(p0[2]*k*k + (p1[2]*k + p2[2]*t)*3*t)*k + p3[2]*t*t*t,
+			(anc3d==0 and 0) or (p0[3]*k*k + (p1[3]*k + p2[3]*t)*3*t)*k + p3[3]*t*t*t
+		}
+	end
+else
+	Bezier = function(t,p0,p1,p2) -- Quad_bezier
+		local k = (1-t)
+		return {
+			(p0[1]*k + p1[1]*2*t)*k + p2[1]*t*t,
+			(p0[2]*k + p1[2]*2*t)*k + p2[2]*t*t,
+			(anc3d==0 and 0) or (p0[3]*k + p1[3]*2*t)*k + p2[3]*t*t
+		}
+	end
+end
+
+-- 現在の中間点のindexを調べる ---------------------------------------------------
+local section_num = obj.getoption("section_num")
+local index
+for i=0,section_num-1 do
+	if (obj.time >= obj.getvalue("time",0,i)) then
+		index = i
+	end
+end
+
+-- 中間点数に応じたアンカーポイント数を決める --------------------------------------
+local D = (is_cubic and 3) or 2
+local maxnum   = math.floor(16/D)-1
+local anc_num1 = math.min(maxnum,section_num)
+local anc_num2 = math.min(maxnum,section_num - anc_num1)
+
+-- indexはアンカーポイント数に合わせて制限
+index = math.min(anc_num1 + anc_num2 - 1,index)
+
+-- index区間の経過時間t----------------------------------------------------------
+local cu = obj.getvalue("time",0,index)
+local ne = obj.getvalue("time",0,index+1)
+local time = obj.time - cu
+local duration = (ne - cu)
+local t = clamp(time / duration)
+
+-- アンカーポイントの作成---------------------------------------------------------
+obj.setanchor("pA",anc_num1 * D + 1,({"","xyz"})[anc3d+1])
+obj.setanchor("pB",anc_num2 * D ,({"","xyz"})[anc3d+1])
+-- tmpに合成
+local tmp = pA
+for i=1,#pB do
+	tmp[#tmp+1] = pB[i]
+end
+
+-- 頂点毎に纏めて回転+スケール----------------------------------------------------
+local P = {}
+if (anc3d==1) then
+	for i=1,#tmp/3 do
+		P[i] = Rotz({tmp[i*3-2]*scl,tmp[i*3-1]*scl,tmp[i*3]*scl})
+	end
+else
+	for i=1,#tmp/2 do
+		P[i] = Rotz({tmp[i*2-1]*scl,tmp[i*2]*scl,0})
+	end
+end
+tmp = nil
+
+-- Bezier移動実行 ---------------------------------------------------------------
+if (obj.check0) then
+	if (index==0) then
+		t = t*t
+	elseif (index==anc_num1 + anc_num2-1) then
+		t = t*(2-t)
+	end
+end
+local v = Bezier(t,P[1+index*D],P[2+index*D],P[3+index*D],P[4+index*D])
+obj.ox,obj.oy,obj.oz = obj.ox+v[1],obj.oy+v[2],obj.oz+v[3]
+
+-- infoview --------------------------------------------------------------------
+if (view>0) then
+	obj.draw()
+	obj.ox,obj.oy,obj.oz = 0,0,0
+	local drawline = function() end
+	if (view<3) then
+		drawline = function(p0,p1,w,alp,col)
+			w,alp = (w or 1)*0.5,alp or 1
+			obj.putpixel(0,0,(col or 0xdaff00),1)
+			local v = {p1[1]-p0[1],p1[2]-p0[2]}
+			local l = math.sqrt(v[1]*v[1] + v[2]*v[2])
+			local x,y = -v[2]/l*w,v[1]/l*w
+			obj.drawpoly(
+			p0[1]+x,p0[2]+y,0,
+			p1[1]+x,p1[2]+y,0,
+			p1[1]-x,p1[2]-y,0,
+			p0[1]-x,p0[2]-y,0
+			,0,0, 0,0, 0,0, 0,0,alp
+			)
+		end
+		if (anc3d==1) then
+			local cam = obj.getoption("camera_param")
+			drawline = function(p0,p1,w,alp,col)
+				w,alp = (w or 1)*0.5,(a or 1)
+				obj.putpixel(0,0,(col or 0xdaff00),1)
+				local a = {p1[1]-p0[1], p1[2]-p0[2], p1[3]-p0[3]}
+				local b = {cam.x-p0[1], cam.y-p0[2], cam.z-p0[3]}
+				local c = {a[2]*b[3]-a[3]*b[2],a[3]*b[1]-a[1]*b[3],a[1]*b[2]-a[2]*b[1]}
+				local W = 1 / math.sqrt(c[1]*c[1] + c[2]*c[2] + c[3]*c[3]) * w
+				local nx,ny,nz = c[1]*W, c[2]*W ,c[3]*W
+				obj.drawpoly(
+				p0[1]-nx,p0[2]-ny,p0[3]-nz,
+				p1[1]-nx,p1[2]-ny,p1[3]-nz,
+				p1[1]+nx,p1[2]+ny,p1[3]+nz,
+				p0[1]+nx,p0[2]+ny,p0[3]+nz
+				,0,0, 0,0, 0,0, 0,0,alp
+				)
+			end
+		end
+	end
+
+	local p0,p1,p2,p3
+	local start,ending = 0,(anc_num1 + anc_num2)-1
+	if (view==1) then
+		start,ending = index,index
+	end
+
+	for i=start,ending do
+		p0,p1,p2 = P[i*D+1],P[i*D+2],P[i*D+3]
+		local alp = 0.5
+		local dotcol = 0x9fcbeb
+		local hndcol = 0xdaff00
+		if (i==index) then
+			alp = 1
+			dotcol = 0xff0048
+			hndcol = 0xff9914
+		end
+		if (is_cubic) then
+			p3 = P[i*D+4]
+			drawline(p0,p1,1,1.0*alp,hndcol)
+			drawline(p3,p2,1,1.0*alp,hndcol)
+			obj.load("figure","円",0x9fcbeb,12)
+			obj.draw(p0[1],p0[2],p0[3],0.6,alp)
+			if (view<3) then
+				obj.load("figure","四角形",hndcol,6)
+				obj.draw(p1[1],p1[2],p1[3],1,alp)
+				obj.draw(p2[1],p2[2],p2[3],1,alp)
+			end
+			obj.load("figure","円",dotcol,8)
+			for j=1/50,1,1/50 do
+				local v = Bezier(j,p0,p1,p2,p3)
+				obj.draw(v[1],v[2],v[3],0.5,alp)
+			end
+		else
+			drawline(p0,p1,1.0,1.0*alp,hndcol)
+			drawline(p1,p2,0.5,0.2*alp,hndcol)
+			obj.load("figure","円",0x9fcbeb,12)
+			obj.draw(p0[1],p0[2],p0[3],0.6,alp)
+			if (view<3) then
+				obj.load("figure","四角形",hndcol,6)
+				obj.draw(p1[1],p1[2],p1[3],1,alp)
+			end
+			obj.load("figure","円",dotcol,8)
+			for j=1/50,1,1/50 do
+				local v = Bezier(j,p0,p1,p2)
+				obj.draw(v[1],v[2],v[3],0.5,alp)
+			end
+		end
+		if (i==ending) then
+			obj.load("figure","円",0x9fcbeb,12)
+			if (is_cubic) then
+				obj.draw(p3[1],p3[2],p3[3],0.8,alp)
+			else
+				obj.draw(p2[1],p2[2],p2[3],0.8,alp)
+			end
+		end
+	end
+
+end

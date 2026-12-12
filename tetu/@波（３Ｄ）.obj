@@ -1,0 +1,102 @@
+@”gi‚R‚cj
+--track0:‚‚³,0,1000,500
+--track1:ƒTƒCƒY%,1,100,50,1
+--track2:—Ìˆæ»²½Þ,1,3000,500,1
+--track3:•`‰æ–§“x,1,50,5,1
+--dialog:}Œ`/fig,dia1="ŽlŠpŒ`";F/col,dia2="0xffffff";}Œ`ƒ‰ƒCƒ“•,dia3=4000;•½’R‰»‰ñ”,dia4=3;(É²½Þ)ŽüŠúX,dia6=1;(É²½Þ)ŽüŠúY,dia7=1;(É²½Þ)‘¬“xX,dia8=0;(É²½Þ)‘¬“xY,dia9=0;(É²½Þ)•Ï‰»‘¬“x,diff_soku=1;‰¹—Ê-‚‚³ŒW”,K_AUD=0;ƒmƒCƒY‰æ–ÊŒ©‚é/chk,checkNO=0;¸“x(1ˆÈã),diaS=1;
+
+--—Ìˆæ}Œ`/fig,
+r_fig="ŽlŠpŒ`"
+local seido=diaS
+
+local figure=dia1
+local color=dia2
+local line=dia3
+local size=obj.track1
+local r_size=obj.track2
+local N=r_size*obj.track3/100
+local NUM=dia4
+local sokudo=diff_soku
+local noise_type=0--dia5
+local syu_x,syu_y=dia6,dia7
+local soku_x,soku_y=dia8,dia9
+
+local Z={}
+
+obj.load("figure",r_fig,"0xffffff",r_size)
+obj.effect("ƒmƒCƒY","•Ï‰»‘¬“x",sokudo,"type",noise_type,"ŽüŠúX",syu_x,"ŽüŠúY",syu_y,"‘¬“xX",soku_x,"‘¬“xY",soku_y)
+
+if(checkNO==0)then
+
+--local hanni=dia10
+--obj.effect("‚Ú‚©‚µ","”ÍˆÍ",hanni)
+--obj.effect("ƒ‚ƒUƒCƒN","ƒTƒCƒY",hanni)
+--obj.effect("”g–ä","•",hanni,"‚‚³",100)
+
+local buf={}
+local bufsize,bufnum=1,1
+local num=obj.getaudio(buf, "audiobuffer", "spectrum", bufsize)
+local val=buf[bufnum]
+if(K_AUD>0)then
+ val=val*K_AUD/5000
+else
+ val=1
+end
+
+local w,h=obj.getpixel()
+
+local Nx,Ny=N,N
+
+W,H=w/Nx,h/Ny
+
+for i=1,Nx do
+ Z[i]={}
+ for j=1,Ny do
+  local col,a = obj.getpixel((i-1)*W,(j-1)*H,"col")
+  Z[i][j]=(a-0.5)*obj.track0*val
+ end 
+end
+
+--•½’R‰»1
+for h=1,NUM do
+
+for i=1,Nx do
+ for j=1,Ny do
+  tmpZ=0
+  num=0
+  --Ž©•ª‚Ì‚Ü‚í‚è‚Ì’l‚ð‘«‚µŽZ
+  for k=-1,1 do
+   for l=-1,1 do
+    if(0<i+k and i+k<Nx and 0<j+l and j+l<Ny)then
+     tmpZ=tmpZ+Z[i+k][j+l]
+     num=num+1
+    end
+   end
+  end
+  --‚Ü‚í‚è‚Ì”‚ÅŠ„‚éi•½‹Ïj
+  Z[i][j]=tmpZ/num
+ end
+end
+
+end
+
+obj.load("figure",figure,color,W*size/100*seido,line)
+obj.effect()
+
+local x,y,z
+local Nw,Nh=N,N
+
+for i=1,Nw do
+ for j=1,Nh do
+  x=i*W-Nw*W/2
+  y=Z[i][j]
+  z=j*H-Nh*H/2
+  obj.rx=90
+  obj.draw(x,y,z,1/seido)
+ end
+end
+
+
+else
+ obj.rx=90
+end

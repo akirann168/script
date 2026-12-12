@@ -1,0 +1,134 @@
+@波（３Ｄ）化
+--track0:高さ,-1000,1000,500
+--track1:サイズ%,1,100,50
+--track2:x密度%,1,100,10,1
+--track3:y密度%,1,100,10,1
+--dialog:図形/fig,dia1="四角形";図形色/col,dia2="0xffffff";図形ライン幅,dia3=4000;平坦化回数,dia4=3;音量-高さ係数,K_AUD=0;真ん中を基準/chk,checkMAN=0;精度(1以上),diaS=1;
+
+--x軸周り回転関数
+local function Rot_x(x,y,z,angle)
+ local x2,y2,z2
+ x2=x
+ y2=y*math.cos(angle)-z*math.sin(angle)
+ z2=y*math.sin(angle)+z*math.cos(angle)
+ return x2,y2,z2
+end
+--y軸周り回転関数
+local function Rot_y(x,y,z,angle)
+ local x2,y2,z2
+ x2=x*math.cos(angle)+z*math.sin(angle)
+ y2=y
+ z2=-x*math.sin(angle)+z*math.cos(angle)
+ return x2,y2,z2
+end
+--z軸周り回転関数
+local function Rot_z(x,y,z,angle)
+ local x2,y2,z2
+ x2=x*math.cos(angle)-y*math.sin(angle)
+ y2=x*math.sin(angle)+y*math.cos(angle)
+ z2=z
+ return x2,y2,z2
+end
+
+local ZOOM=obj.getvalue("zoom")/100
+
+if(ZOOM<0.1)then
+ ZOOM=0.1
+end
+
+local RX,RY,RZ=obj.getvalue("rx"),obj.getvalue("ry"),obj.getvalue("rz")
+local seido=diaS
+local takasa=obj.track0
+
+local figure=dia1
+local color=dia2
+local line=dia3
+local size=obj.track1
+local NUM=dia4
+
+local Z={}
+
+local buf={}
+local bufsize,bufnum=1,1
+local num=obj.getaudio(buf, "audiobuffer", "spectrum", bufsize)
+local val=buf[bufnum]
+if(K_AUD>0)then
+ val=val*K_AUD/5000
+else
+ val=1
+end
+
+local w,h=obj.getpixel()
+
+local Nx,Ny=w*obj.track2/100/ZOOM,h*obj.track3/100/ZOOM
+local Nx2,Ny2=Nx,Ny
+
+local dNx,dNy=(Nx2-Nx)/2,(Ny2-Ny)/2
+
+local W,H=w/(Nx),h/(Ny)
+
+local MAN_K,HAN_K=0,1
+if(checkMAN==1)then
+ MAN_K=0.5
+end
+
+for i=1,Nx2 do
+ Z[i]={}
+ for j=1,Ny2 do
+  if(dNx<i and i<dNx+Nx and dNy<j and j<dNy+Ny)then
+   local col,a = obj.getpixel((i-dNx-1)*W,(j-dNy-1)*H,"col")
+   Z[i][j]=-((a-MAN_K))*takasa*val*ZOOM
+  else
+   Z[i][j]=-((0-MAN_K))*takasa*val*ZOOM
+  end
+ end 
+end
+
+--平坦化1
+for h=1,NUM do
+
+for i=1,Nx2 do
+ for j=1,Ny2 do
+  tmpZ=0
+  num=0
+  --自分のまわりの値を足し算
+  for k=-1,1 do
+   for l=-1,1 do
+    if(0<i+k and i+k<Nx2 and 0<j+l and j+l<Ny2)then
+     tmpZ=tmpZ+Z[i+k][j+l]
+     num=num+1
+    end
+   end
+  end
+  --まわりの数で割る（平均）
+  Z[i][j]=tmpZ/num
+ end
+end
+
+end
+
+local W,H=w/(Nx)*ZOOM,h/(Ny)*ZOOM
+local min_size=size*math.min(W,H)
+
+obj.load("figure",figure,color,min_size/100*seido,line)
+
+obj.effect()
+
+local x,y,z
+local Nw,Nh=Nx2,Ny2
+
+for i=1,Nw do
+ for j=1,Nh do
+  x=i*W-Nw*W/2
+  y=j*H-Nh*H/2
+  z=Z[i][j]
+  x,y,z=Rot_z(x,y,z,math.rad(RZ))
+  x,y,z=Rot_y(x,y,z,math.rad(RY))
+  x,y,z=Rot_x(x,y,z,math.rad(RX))
+   obj.rx=RX
+   obj.ry=RY
+   obj.rz=RZ
+  obj.zoom=1/(ZOOM)
+  obj.draw(x,y,z,1/seido)
+ end
+end

@@ -1,0 +1,641 @@
+@Trackingライン
+--track0:モード,0,8,0,1
+--track1:全長,1,5000,10
+--track2:表示%,0,100,100
+--track3:座標,-5000,5000,0
+--dialog:ライン表示/chk,dia1=1;軌跡表示/chk,dia2=0;頂点数(2～16),dia3=4;ライン図形/fig,dia4="円";ラインサイズ,dia5=10;ライン色/col,dia6="0xff0000";ライン細かさ,dia8=50;ライン先端長さ%,dia9=100;半分のみ表示/chk,dia11=0;座標,pos_o={-100,0,0,100,100,0,0,-100};精度,dia16=2;ｵﾌﾟｼｮﾝの数,dia17=0;個別ｵﾌﾞｼﾞｪｸﾄ/chk,dia18=0;
+
+require("function_track_T")
+
+--太さｵﾌﾟｼｮﾝ
+checkB=0
+--太さｵﾌﾟｼｮﾝ2
+checkB2=0
+--透明度ｵﾌﾟｼｮﾝ
+checkAlp=0
+--尾のｵﾌﾟｼｮﾝ
+checkO=0
+--重ねるｵﾌﾟｼｮﾝ
+checkKAS=0
+--太さｵﾌﾟｼｮﾝの数
+Bold1_num=0
+--太さｵﾌﾟｼｮﾝ2の数
+Bold2_num=0
+--図形方向ｵﾌﾟｼｮﾝ
+checkZUK=0
+--図形方向ｵﾌﾟｼｮﾝ2
+checkZUK2=0
+--ラインのｵﾌﾟｼｮﾝ
+checkLIN=0
+--ラインのｵﾌﾟｼｮﾝ2
+checkLIN2=0
+--軌跡ｵﾌﾟｼｮﾝ
+checkKIS=0
+--点線ｵﾌﾟｼｮﾝ
+checkTEN=0
+--ｵﾌﾟｼｮﾝの数
+option_num=dia17
+option_i=0
+OPT={}
+OPT[0]=1
+--個別ｵﾌﾞｼﾞｪｸﾄ
+checkKOB=dia18
+--フレアｵﾌﾟｼｮﾝ
+checkFLARE=0
+--カメラ用
+checkCAM=1
+Track_x,Track_y,Track_z=0,0,0
+
+--精度
+seido=dia16
+
+--各値を保存（anm用）
+--trackバー保存
+tra0,tra1,tra2,tra3=obj.track0,obj.track1,obj.track2,obj.track3
+--ライン表示
+checkG=dia1
+--軌跡表示
+checkK=dia2
+--ライン細かさ
+num=dia3
+--ライン図形
+fig=dia4
+--ラインサイズ
+size=dia5
+--ライン色
+col=dia6
+--ライン細かさ
+koma=dia8
+--ライン先端長さ
+S=dia9
+--半分のみ表示
+checkH=dia11
+--表示領域反転
+checkHAN=0
+
+--軌跡関連
+figK=fig
+sizeK=size
+lineK=4000
+colK="0xffffff"
+K_koma=100
+
+--重ねる関連
+checkKAS=0
+checkO_KAS=0
+checkS_K=0
+KAS_num=1
+KAS_range=0
+KAS_rand=0
+KAS_hineri=0
+KAS_sita=0
+KAS_sita1=0
+KAS_sita2=0
+KAS_sita3=0
+KAS_hineri1=0
+KAS_hineri2=0
+KAS_hineri3=0
+KAS_thick=0
+KAS_thick_d=0
+KAS_alp_d=0
+
+obj.setanchor("pos_o", num ,"line")
+pos=pos_o
+
+function doTracking()
+---------------------------------------------
+
+---------------------------------------------
+local N=koma				--細かさ
+local L=integer(tra1)		   	--動く線の長さ
+local Npl=(N*L)/10			--動く線で描く点の数
+local dpl=(L/Npl)			--点と点の間の長さ
+local Npl2=2*Npl*(tra2/100)		--表示される点の数
+local SL=tra1*(S/100)			--先端の長さ
+local Snum=Npl*(1-S/100)		--先端を描く図形の数
+local PL=bai(tra3,dpl)			--座標（整数値）
+local POS={}				--4点の組み合わせを保存する
+local E={}				--配列番号を扱う配列
+local ZOOM=obj.getvalue("zoom")/100	
+----------------------------------------------
+local buf={}
+local bufsize,bufnum=1,1
+local num=obj.getaudio(buf, "audiobuffer", "spectrum", bufsize)
+local val=buf[bufnum]
+
+local mode=tra0
+local checkR,checkC
+
+if(mode==0 or mode==1 or mode==2)then
+ checkR=1
+else
+ checkR=0
+end
+
+if(mode==1 or mode==4 or mode==7)then--直線
+ checkC=1
+elseif(mode==2 or mode==5 or mode==8)then--直角
+ checkC=2
+else--曲線
+ checkC=0
+end
+-----------------------------------------------
+
+local num2
+
+if(num2==2)then
+ checkC=1
+end
+
+--obj.interpolation()で使う4点の組み合わせを計算保存
+if(checkC==1 or checkC==0)then
+
+ num2=#pos/2
+ for i=0,num2-1 do
+  for j=1,8 do
+   E[j]=i*2+j-2
+   if(E[j]<=0)then
+    E[j]=E[j]+num2*2
+   elseif(E[j]>num2*2)then--頂点数を超したら1番目に戻る
+    E[j]=E[j]-num2*2
+   end
+  end
+  POS[i]={}
+  if(checkC==0)then--曲線の場合
+   POS[i]={pos[E[1]],pos[E[2]],pos[E[3]],pos[E[4]],pos[E[5]],pos[E[6]],pos[E[7]],pos[E[8]]}
+  elseif(checkC==1)then--直線の場合、制御点2点を描画上の2点と一致させることで直線になる
+   POS[i]={pos[E[3]],pos[E[4]],pos[E[3]],pos[E[4]],pos[E[5]],pos[E[6]],pos[E[5]],pos[E[6]]}
+  end
+ end
+
+elseif(checkC==2)then--直角な場合（試行錯誤の結果ごちゃごちゃで理解不能）
+
+ num2=#pos/2
+ for k=0,num2-1 do
+  i=k*2
+  for j=1,8 do
+   E[j]=i+j
+   if(E[j]<=0)then
+    E[j]=E[j]+num2*2
+   elseif(E[j]>num2*2)then--頂点数を超したら1番目に戻る
+    E[j]=E[j]-num2*2
+   end
+  end
+  POS[i]={}
+  POS[i]={pos[E[3]],pos[E[4]],pos[E[3]],pos[E[4]],pos[E[5]],pos[E[4]],pos[E[5]],pos[E[4]]}
+  POS[i+1]={pos[E[5]],pos[E[4]],pos[E[5]],pos[E[4]],pos[E[5]],pos[E[6]],pos[E[5]],pos[E[6]]}
+ end
+ num2=num2*2
+
+end
+
+if(checkR==0)then--ループしない時は始点終点をいじる（制御点を描画上の点と一致）
+ local n_1,n_2=num2-2,0
+ POS[n_1][7]=POS[n_1][5]
+ POS[n_1][8]=POS[n_1][6]
+ POS[n_2][1]=POS[n_2][3]
+ POS[n_2][2]=POS[n_2][4]
+end
+--------------------------------------------
+--------------------描画--------------------
+if(checkKOB~=1)then
+ local w,h=obj.screen_w/ZOOM,obj.screen_h/ZOOM
+ obj.setoption("dst","tmp",w,h)
+end
+
+if(checkCAM==1)then
+ obj.setoption("billboard",3)
+else
+ obj.setoption("billboard",0)
+end
+
+--軌跡の表示
+if(checkK==1)then
+
+ if(checkKIS==1)then
+  figK=figure_KIS
+  colK=color_KIS
+  sizeK=size_KIS
+  lineK=line_KIS
+  K_koma=N_KIS
+ end
+
+ obj.load("figure",figK,colK,sizeK*seido,lineK)
+
+ local k_f
+ if(checkR==0)then 
+  k_f=num2-2
+ else
+  k_f=num2-1
+ end
+ for k=0,k_f do
+  local i_s,i_f
+  if(k==0)then
+   i_s=0
+  else
+   i_s=1
+  end
+   i_f=K_koma
+  for i = i_s, i_f do
+   local xx, yy = obj.interpolation(i/K_koma, unpack(POS[k]))--wikiに載ってたのを利用。4点から補完位置を求める
+   local zz=0
+   local RXX,RYY,RZZ=0,0,0
+   if(checkKIS==1)then
+    local rand_x_KIS,rand_y_KIS=0,0
+    rand_x_KIS=obj.rand(-rand_KIS,rand_KIS,i+k*1000,1)
+    rand_y_KIS=obj.rand(-rand_KIS,rand_KIS,i+k*2000,1)
+    xx=xx+rand_x_KIS+X_KIS
+    yy=yy+rand_y_KIS+Y_KIS
+    zz=zz+Z_KIS
+    RXX=RX_KIS
+    RYY=RY_KIS
+    RZZ=RZ_KIS
+   end
+   obj.draw(xx,yy,zz,1/seido,1,RXX,RYY,RZZ)
+  end
+ end
+end
+
+--現在位置の表示
+if(checkG==1)then
+
+ if(checkH==0)then
+  i_s,i_f=-Npl,Npl
+ elseif(checkH==1)then
+   i_s,i_f=-Npl,0
+ end
+
+ for i=i_s,i_f do
+  
+  local Npl_K=1
+  if(checkHAN==1)then
+   Npl_K=-1
+  end  
+
+  if(Npl_K*((i+Npl)-Npl2)<0)then 
+
+  --各オブジェクトの軌跡上の座標(0～1で範囲を超えた場合はloop)
+  local T=(PL+i*dpl)/100
+  local T2=(PL+(i+1)*dpl)/100
+  local loop_num=0
+  local loop_num2=0
+
+  if(mode<6)then--ループモード
+   while(T<0)do
+    T=T+1
+    loop_num=loop_num+1
+   end
+   while(T>=1)do 
+    T=T-1
+    loop_num=loop_num-1
+   end
+   while(T2<0)do
+    T2=T2+1
+    loop_num2=loop_num2+1
+   end
+   while(T2>=1)do
+    T2=T2-1
+    loop_num2=loop_num2-1
+   end
+  end
+
+  --中心のぶれ（未実装）
+  local rand_o_x,rand_o_y=0,0
+
+  --尾のぶれ（中心から離れるほど大きくなる）
+  local rand_x,rand_y=0,0
+  
+  if(0<=T and T<=1)then
+ 
+   local loop_K=0
+   if(checkR==0)then--loopしない場合は区画が1つ減る
+    loop_K=1
+   end 
+   local NUM=num2-loop_K--区画の数
+
+   local K=math.floor(T*(NUM))--4点区画の場所
+   local t=T*(NUM)-K          --4点区画内の場所
+
+    --描画
+    for i_KAS=1,KAS_num do
+
+   local o_x,o_y = obj.interpolation(t,unpack(POS[K]))--4点から補完位置を求める
+   local x,y =0,0
+   local Zoom=1--各図形の拡大率
+   local Alp=1--各図形の透明度
+   local RX,RY,RZ=0,0,0--各図形の回転
+   local LINE=4000
+   local Grav=0
+   local K_AUD=1
+   if(checkO==1)then
+    if(K_AUD_O>0)then
+     K_AUD=K_AUD_O*val/5000
+    end
+   end
+   local line_rand_x,line_rand_y=0,0
+   local bold_rand=0
+   local alp_rand=0
+   local RZ_rand=0
+ 
+   --ラインのｵﾌﾟｼｮﾝ
+   if(checkLIN==1)then
+     
+    fig=figure_LIN
+    col=color_LIN
+    size=size_LIN+dsize_LIN*math.abs(i)
+
+    LINE=line_LIN
+    RX=RX+RX_LIN
+    RY=RY+RY_LIN
+    RZ=RZ+RZ_LIN+drz_LIN*(PL+i*dpl)
+
+    Alp=cut(Alp+alp_LIN+dalp_LIN*math.abs(i),0,1)
+   end
+
+   --図形方向ｵﾌﾟｼｮﾝ
+   if((checkZUK==1 or checkZUK2==1) and checkCAM==0)then
+
+     --進行方向を向く2D
+     if(0<=T2 and T2<=1 and checkSIN==1)then
+      local K2=math.floor(T2*(NUM))--4点区画の場所
+      local t2=T2*(NUM)-K2          --4点区画内の場所
+      local x2,y2 = obj.interpolation(t2,unpack(POS[K2]))--4点から補完位置を求める
+      RZ=math.deg(math.atan2(y2-o_y,x2-o_x))
+     end
+
+    if(checkZUK==1)then
+     if(rand_ZUK==1)then
+      local TT=PL+i*dpl
+      RX=RX+obj.rand(1,360,TT,1)
+      RY=RY+obj.rand(1,360,TT,1)
+      RZ=RZ+obj.rand(1,360,TT,1)
+     end
+      RX=RX+RX_ZUK+dRX_ZUK*i
+      RY=RY+RY_ZUK+dRY_ZUK*i
+      RZ=RZ+RZ_ZUK+dRZ_ZUK*i
+    end
+
+    if(checkZUK2==1)then
+     local Kyoukai_ZUK2=Npl*iti_ZUK2/100
+     local Gensui_ZUK2=gensui_ZUK2--/100*(Npl-Kyoukai_ZUK2)
+     if(Kyoukai_ZUK2<math.abs(i))then
+      if(rand_ZUK2==1)then
+       local TT=PL+i*dpl
+       RX=RX+obj.rand(1,360,TT,1)
+       RY=RY+obj.rand(1,360,TT,1)
+       RZ=RZ+obj.rand(1,360,TT,1)
+      end
+       RX=RX+RX_ZUK2
+       RY=RY+RY_ZUK2
+       RZ=RZ+RZ_ZUK2
+     elseif(math.abs(i)>Kyoukai_ZUK2-Gensui_ZUK2)then
+       RX=RX+RX_ZUK2-RX_ZUK2*((Kyoukai_ZUK2)-(math.abs(i)))/(Gensui_ZUK2)
+       RY=RY+RY_ZUK2-RY_ZUK2*((Kyoukai_ZUK2)-(math.abs(i)))/(Gensui_ZUK2)
+       RZ=RZ+RZ_ZUK2-RZ_ZUK2*((Kyoukai_ZUK2)-(math.abs(i)))/(Gensui_ZUK2)
+     end
+
+    end
+
+   end
+
+   --透明度ｵﾌﾟｼｮﾝ
+   if(checkAlp==1)then
+   local Alp_K=1
+    Kyoukai_Alp2=integer(Kyoukai_Alp/100*(Npl))
+    Gensui_Alp2=Gensui_Alp/100*(Npl-Kyoukai_Alp2)
+    if(Kyoukai_Alp2<math.abs(i))then
+     if(math.abs(i)<=Kyoukai_Alp2+Gensui_Alp2)then
+      Alp_K=(Alp_Alp-(math.abs(i)-(Kyoukai_Alp2+Gensui_Alp2))/Gensui_Alp2)
+     else
+      Alp_K=Alp_Alp
+     end
+    else
+     Alp_K=1
+    end
+   Alp=Alp*Alp_K
+   end  
+
+   --点線ｵﾌﾟｼｮﾝ
+   if(checkTEN==1)then
+    if(math.abs(i)>=iti_TEN*Npl)then
+     local TT=(i-space_TEN/2)
+     if(checkKOT_TEN==1)then
+      TT=PL/dpl+i-space_TEN/2
+     end
+     local TT_f=TT/(space_TEN)
+     TT_f=TT_f+obj.rand(0,rand_TEN,TT_f,1)/10
+     local judge=Even(integer(TT_f))
+     local judge2=Even(integer(TT_f+dspace_TEN/100))
+     if(dspace_TEN<=0 and judge==1 and judge2==1)then
+      Alp=0
+     end
+     if(dspace_TEN>0 and (judge==1 or judge2==1))then
+      Alp=0
+     end
+    end
+   end
+
+   --速度に合わせた透明度
+   if(checkAlp==1)then
+   local Alp_K=1
+   if(0<=T2 and T2<=1 and A_K>0)then
+    local K2=math.floor(T2*(NUM))--4点区画の場所
+    local t2=T2*(NUM)-K2          --4点区画内の場所
+    local x2,y2 = obj.interpolation(t2,unpack(POS[K2]))--4点から補完位置を求める
+    local vx,vy=(x2-x)/dpl,(y2-y)/dpl
+    Alp_K=1/math.sqrt(vx^2+vy^2)/(A_K/10)--だと速度がゼロの時に発散する
+    if(Alp_K>1)then
+     Alp_K=1
+    end
+    if(Alp_K<0)then
+     Alp_K=0
+    end
+   end
+   Alp=Alp*Alp_K
+   end
+
+   --速度に合わせた太さ
+   local Zoom_K=1
+   if(checkB2==1)then
+   if(0<=T2 and T2<=1 and B_K>0)then
+    local K2=math.floor(T2*(NUM))--4点区画の場所
+    local t2=T2*(NUM)-K2          --4点区画内の場所
+    local x2,y2 = obj.interpolation(t2,unpack(POS[K2]))--4点から補完位置を求める
+    local vx,vy=(x2-x)/dpl,(y2-y)/dpl
+    Zoom_K=1/math.sqrt(vx^2+vy^2)/(B_K/10)--だと速度がゼロの時に発散する
+    if(Zoom_K>1)then
+     Zoom_K=1
+    end
+    --Zoom_K=Zoom_max*(1-math.exp(-B_K/10/math.sqrt(vx^2+vy^2)))
+   end
+   end
+
+   Zoom=Zoom*Zoom_K
+    
+   if(math.abs(i)>Snum)then
+    Zoom=Zoom*(1-math.sin(math.abs((math.abs(i)-Snum)*dpl/SL)))--先端をsinで小さくする
+   end
+
+   if(checkB==1 or checkB2==1)then
+    if(checkB==1)then--太さｵﾌﾟｼｮﾝ１
+     for Bold1_i=1,Bold1_num do
+      local B_T=(i+Npl)/(2*Npl)
+      local B_NUM=#POSB[Bold1_i]-2
+      local B_K=math.floor(B_T*B_NUM)
+      local B_t=B_T*B_NUM-B_K
+      local B=obj.interpolation(B_t,unpack(POSB[Bold1_i][B_K]))
+      Zoom=Zoom*B
+     end
+    end
+    if(checkB2==1)then--太さｵﾌﾟｼｮﾝ2
+     for Bold2_i=1,Bold2_num do
+      local B_T=(i+Npl)/(2*Npl)
+      local B_NUM=#POSB2[Bold2_i]-2
+      local B_K=math.floor(B_T*B_NUM)
+      local B_t=B_T*B_NUM-B_K
+      local B=obj.interpolation(B_t,unpack(POSB2[Bold2_i][B_K]))
+      Zoom=Zoom+B
+     end
+    end
+   end
+
+   if(checkO==1)then
+    Grav=G
+   end
+
+   obj.load("figure",fig,col, size*Zoom*seido,LINE) 	--ズームはサイズ変更でした方が鮮明
+ 
+  if(checkKOB==1)then
+    obj.effect()
+   end
+
+   if(mode<3 or (mode>2 and loop_num==loop_num2 and T<1))then--細かい微調整
+    local x_rand_KAS,y_rand_KAS=0,0
+    local Sita,Hineri_Sita=0,0
+    local KAS_range_x,KAS_range_y=0,KAS_range
+    if(0<=T2 and T2<=1 and checkS_K==1)then
+     local K2=math.floor(T2*(NUM))--4点区画の場所
+     local t2=T2*(NUM)-K2          --4点区画内の場所
+     local x2,y2 = obj.interpolation(t2,unpack(POS[K2]))--4点から補完位置を求める
+     Sita=math.atan2(y2-o_y,x2-o_x)+math.pi/2
+    end
+     Sita=Sita+KAS_sita
+     Hineri_Sita=(PL+i*dpl)*KAS_hineri/100
+     KAS_range_x=KAS_range*math.cos(Sita+Hineri_Sita)
+     KAS_range_y=KAS_range*math.sin(Sita+Hineri_Sita)
+
+    if(checkO==1)then--尾のｵﾌﾟｼｮﾝ
+     local TT=PL+i*dpl
+     local TT_f=bai(TT,rand_K*Npl)
+     local seed=integer(TT*N/rand_K)
+     if(checkO_KAS==1)then
+      seed=seed+i_KAS*1000
+     end
+     local number_K=math.abs(i)*K_AUD
+     rand_x=obj.rand(-1000,1000,seed+1,TT_f)*number_K/(10000/K_r)
+     rand_y=obj.rand(-1000,1000,seed+2,TT_f)*number_K/(10000/K_r)
+     if(rand_N>0)then
+      for j=1,rand_N do
+       local TT2=PL+(i+j)*dpl
+       local TT2_f=bai(TT2,rand_K*Npl)
+       local seed2=integer(TT2*N/rand_K)
+       if(checkO_KAS==1)then
+        seed2=seed2+i_KAS*1000
+       end
+       local number_K2=math.abs(i+j)*K_AUD
+       rand_x=rand_x+obj.rand(-1000,1000,seed2+1,TT2_f)*number_K2/(10000/K_r)
+       rand_y=rand_y+obj.rand(-1000,1000,seed2+2,TT2_f)*number_K2/(10000/K_r)
+      end 
+      rand_x=rand_x/rand_N/2
+      rand_y=rand_y/rand_N/2
+     end 
+    end
+
+   --ラインのｵﾌﾟｼｮﾝ2
+   if(checkLIN2==1)then
+    local TT=PL+i*dpl
+    local TT_f=bai(TT,bure_K_LIN2*Npl)
+    local seed=integer(TT*N/bure_K_LIN2)
+    line_rand_x=obj.rand(-bure_LIN2,bure_LIN2,seed,1+i_KAS*100)
+    line_rand_y=obj.rand(-bure_LIN2,bure_LIN2,seed,2+i_KAS*100)
+    local TT_f=bai(TT,thick_K_LIN2*Npl)
+    local seed=integer(TT*N/thick_K_LIN2)
+    local LL=math.sqrt((line_rand_x)^2+(line_rand_y)^2)
+    bold_rand=obj.rand(0,thick_LIN2,seed,3+i_KAS*100)
+    Zoom=Zoom-bold_rand/100+KYO_THI_K*(LL)
+    Zoom=cut(Zoom,0,1000)
+    local TT_f=bai(TT,alp_K_LIN2*Npl)
+    local seed=integer(TT*N/alp_K_LIN2)
+    alp_rand=obj.rand(0,alp_LIN2,seed,4+i_KAS*100)/100
+    Alp=Alp*(1-alp_rand)
+    local TT_f=bai(TT,RZ_K_LIN2*Npl)
+    local seed=integer(TT*N/RZ_K_LIN2)
+    RZ_rand=obj.rand(0,RZ_LIN2,seed,5+i_KAS*100)
+    RZ=RZ+RZ_rand
+   end
+
+    if(KAS_thick>0)then
+     local Zoom_k=1
+     Zoom_k=obj.rand(-KAS_thick,KAS_thick,i_KAS,1)/100
+     Zoom=Zoom+Zoom_k
+    end
+     
+     local Zoom_k=1
+     Zoom_k=i_KAS*KAS_thick_d/100
+     Zoom=Zoom-Zoom_k
+
+     local Alp_k=1
+     Alp_k=i_KAS*KAS_alp_d/100
+     Alp=Alp-Alp_k
+
+    x_rand_KAS=obj.rand(-KAS_rand,KAS_rand,i_KAS*100,1)/100
+    y_rand_KAS=obj.rand(-KAS_rand,KAS_rand,i_KAS*100+2000,1)/100
+
+    x=o_x+rand_o_x/Npl*100+rand_x/Npl*100*K_AUD+line_rand_x
+    y=o_y+rand_o_y/Npl*100+rand_y/Npl*100*K_AUD+Grav*(i/Npl)^2/100+line_rand_y
+
+    x=x+x_rand_KAS*KAS_range_x+KAS_range_x*i_KAS-KAS_range_x*(KAS_num+1)/2
+    y=y+y_rand_KAS*KAS_range_y+KAS_range_y*i_KAS-KAS_range_y*(KAS_num+1)/2
+
+    obj.draw(x,y,0,Zoom/seido,Alp,RX,RY,RZ)			
+
+    end
+   end
+  end
+ end
+end
+end
+
+--カメラなど用---------------------------------------------------------
+local T=PL/100--i=0真ん中
+while(T<0)do
+ T=T+1
+end
+while(T>=1)do 
+ T=T-1
+end
+local loop_K=0
+if(checkR==0)then--loopしない場合は区画が1つ減る
+ loop_K=1
+end 
+local NUM=num2-loop_K--区画の数
+local K=math.floor(T*(NUM))--4点区画の場所
+local t=T*(NUM)-K          --4点区画内の場所
+local o_x,o_y = obj.interpolation(t,unpack(POS[K]))--4点から補完位置を求める
+
+Track_x,Track_y,Track_z=o_x*ZOOM,o_y*ZOOM,0
+---------------------------------------------------------------------
+
+if(checkKOB~=1)then
+ obj.load("tempbuffer")
+end
+
+end
+
+
+if(option_num==option_i)then
+ doTracking()
+else
+ obj.setoption("billboard",3)
+ obj.load("text","<s30>エラー（ｵﾌﾟｼｮﾝ数を確認してください）<s>")--呪文
+end

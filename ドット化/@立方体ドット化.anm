@@ -1,0 +1,142 @@
+@立方体ドット化
+--track0:サイズ,5,100,10
+--track1:奥行き,0,1000,10
+--track2:ﾗﾝﾀﾞﾑずれ,0,1000,0
+--track3:ﾗﾝﾀﾞﾑ回転,0,100,0
+--dialog:一色にする/chk,checkC=1;色/col,col="0xffffff";透明度閾値[%],alpha_line=50;ライン率[%],line_dia=100;側面は塗りつぶす/chk,checkN=0;精度,seido=1;隙間[%],sukima_dia=0;
+
+require("function_rotate_T")
+
+local size=obj.track0
+local sukima=sukima_dia
+local height=obj.track1
+local rand=obj.track2
+local rand_rot=obj.track3
+local w,h=obj.getpixel()
+local nw,nh=math.floor(w/size),math.floor(h/size)
+local x,y
+local COL={}
+local A={}
+local OALPHA=obj.alpha
+local line=100
+local load_size=1
+local drawpoly=obj.drawpoly
+local color,alpha
+
+--面を描く関数(4点を引数)
+local function draw_men(P1x,P1y,P1z,P2x,P2y,P2z,P3x,P3y,P3z,P4x,P4y,P4z,obj)
+
+ --drawpolyが必要
+
+ local x1,y1=0,0
+ local x2,y2=0,obj.h
+ local x3,y3=obj.w,obj.h
+ local x4,y4=obj.w,0
+
+ drawpoly(
+ P1x,P1y,P1z,
+ P2x,P2y,P2z,
+ P3x,P3y,P3z,
+ P4x,P4y,P4z,                       
+ x1,y1,x2,y2,x3,y3,x4,y4)
+
+end
+
+--直方体を描く関数
+local function draw_rectang(x,y,z,rx,ry,rz,side,height,obj)
+
+ --draw_men(),Rot()が必要
+
+ local x_b,y_b,z_b=0,0,-height/2
+ local x_t,y_t,z_t=0,0,height/2
+
+ local x0,y0,z0=x_b+side/2,y_b+side/2,z_b
+ local x1,y1,z1=x_b+side/2,y_b-side/2,z_b
+ local x2,y2,z2=x_b-side/2,y_b-side/2,z_b
+ local x3,y3,z3=x_b-side/2,y_b+side/2,z_b
+
+ local x4,y4,z4=x_t+side/2,y_t+side/2,z_t
+ local x5,y5,z5=x_t+side/2,y_t-side/2,z_t
+ local x6,y6,z6=x_t-side/2,y_t-side/2,z_t
+ local x7,y7,z7=x_t-side/2,y_t+side/2,z_t
+
+ x0,y0,z0=Rot(x0,y0,z0,rx,ry,rz)
+ x1,y1,z1=Rot(x1,y1,z1,rx,ry,rz)
+ x2,y2,z2=Rot(x2,y2,z2,rx,ry,rz)
+ x3,y3,z3=Rot(x3,y3,z3,rx,ry,rz)
+
+ x4,y4,z4=Rot(x4,y4,z4,rx,ry,rz)
+ x5,y5,z5=Rot(x5,y5,z5,rx,ry,rz)
+ x6,y6,z6=Rot(x6,y6,z6,rx,ry,rz)
+ x7,y7,z7=Rot(x7,y7,z7,rx,ry,rz)
+
+ x0,x1,x2,x3,x4,x5,x6,x7=x0+x,x1+x,x2+x,x3+x,x4+x,x5+x,x6+x,x7+x
+ y0,y1,y2,y3,y4,y5,y6,y7=y0+y,y1+y,y2+y,y3+y,y4+y,y5+y,y6+y,y7+y
+ z0,z1,z2,z3,z4,z5,z6,z7=z0+z,z1+z,z2+z,z3+z,z4+z,z5+z,z6+z,z7+z
+
+ draw_men(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3,obj)
+ draw_men(x4,y4,z4,x5,y5,z5,x6,y6,z6,x7,y7,z7,obj)
+
+ if checkN==1 then
+  obj.load("figure","四角形",color,1)
+  obj.alpha=alpha
+ end
+
+ draw_men(x0,y0,z0,x1,y1,z1,x5,y5,z5,x4,y4,z4,obj)
+ draw_men(x1,y1,z1,x2,y2,z2,x6,y6,z6,x5,y5,z5,obj)
+ draw_men(x2,y2,z2,x3,y3,z3,x7,y7,z7,x6,y6,z6,obj)
+ draw_men(x3,y3,z3,x0,y0,z0,x4,y4,z4,x7,y7,z7,obj)
+
+end
+
+---------------------------------------------
+
+obj.effect("モザイク","サイズ",size)
+
+for i=1,nw do
+ COL[i]={}
+ A[i]={}
+ for j=1,nh do
+  COL[i][j],A[i][j] = obj.getpixel((i-1)*size+size/2,(j-1)*size+size/2,"col")
+ end
+end
+
+for i=1,nw do
+ for j=1,nh do
+
+  X=(i-1)*size+size/2
+  Y=(j-1)*size+size/2
+  Z=0
+
+  if line_dia<100 then
+   load_size=10*seido
+   line=line_dia/10/2/seido
+  end
+
+  if checkC==1 then
+   color=col
+  else
+   color=COL[i][j]
+  end
+
+  if A[i][j]<(alpha_line/100) then
+   alpha=0
+  else
+   alpha=OALPHA
+  end
+   
+  obj.load("figure","四角形",color,load_size,line)
+  obj.alpha=alpha
+
+  x_rand=obj.rand(-1000,1000,i+j*1000,1)*rand/2000
+  y_rand=obj.rand(-1000,1000,i+j*1000,2)*rand/2000
+  z_rand=obj.rand(-1000,1000,i+j*1000,3)*rand/2000
+
+  rx_rand=obj.rand(-1000,1000,i+j*1000,1)*rand_rot/2000
+  ry_rand=obj.rand(-1000,1000,i+j*1000,2)*rand_rot/2000
+  rz_rand=obj.rand(-1000,1000,i+j*1000,3)*rand_rot/2000
+
+  draw_rectang(X-w/2+x_rand,Y-h/2+y_rand,Z+z_rand,rx_rand,ry_rand,rz_rand,size-size*sukima/100,height,obj)
+
+ end
+end

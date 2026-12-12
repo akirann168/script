@@ -1,0 +1,116 @@
+@ƒnƒ`‚Ì‘ƒ
+--track0:‘w‚Ì”,0,100,1,1
+--track1:ƒTƒCƒY,0,1000,100,1
+--track2:ƒ‰ƒCƒ“•,0,4000,4000,1
+--track3:Œ„ŠÔ,-1000,1000,0
+--dialog:F/col,color="0xffffff";ŒÂ•ÊµÌŞ¼Şª¸Ä/chk,checkK=0;
+
+local size=obj.track1
+local line=obj.track2
+
+obj.load("figure","˜ZŠpŒ`",color,size,line)
+
+local r_max=obj.h/2
+local r_min=r_max*math.cos(math.rad(30))
+local N=obj.track0
+local plus_r=obj.track3*obj.getvalue("zoom")/100
+
+if(checkK==0)then--‘S‘Ì
+
+local w=(r_min)*(N)*4+(r_min)*2+plus_r*N*2
+local h=(r_min)*(N)*4*math.cos(math.rad(30))+(r_max)*2+plus_r*N*2*math.cos(math.rad(30))
+local w,h=math.abs(w)/obj.getvalue("zoom")*100,math.abs(h)/obj.getvalue("zoom")*100
+
+obj.setoption("dst","tmp",w,h)
+
+local R,dth=0,0
+local X,Y,Z
+local num
+local P={}
+
+obj.draw()
+for i=1,N do
+
+ num=6
+ dth=2*math.pi/num
+
+--Šp“x 60,120,180,240,300,360‚Ì•`‰æ
+  for j=1,num do
+   R=(2*r_min+plus_r)*i/obj.getvalue("zoom")*100
+   theta=j*dth
+   X=(R)*math.cos(theta)
+   Y=(R)*math.sin(theta)
+   Z=0
+   P[j]={X,Y,Z}
+   obj.draw(X,Y,Z)
+  end
+
+--‚»‚ÌŠÔ‚ğ–„‚ß‚é
+ Unum=i--–„‚ß‚é”
+ if(Unum>0)then
+  for j=1,num do
+   for k=1,Unum-1 do
+    if(j+1>num)then
+     next=j+1-num
+    else
+     next=j+1
+    end
+    --üŒ`
+    X=P[j][1]+(P[next][1]-P[j][1])*k/Unum
+    Y=P[j][2]+(P[next][2]-P[j][2])*k/Unum
+    Z=P[j][3]+(P[next][3]-P[j][3])*k/Unum
+    obj.draw(X,Y,Z)
+   end
+  end  
+ end
+
+end
+
+obj.load("tempbuffer")
+
+elseif(checkK==1)then--ŒÂ•Ê
+
+local R,dth=0,0
+local X,Y,Z
+local num
+local P={}
+
+obj.effect()
+obj.draw()
+for i=1,N do
+
+ num=6
+ dth=2*math.pi/num
+
+--Šp“x 60,120,180,240,300,360‚Ì•`‰æ
+  for j=1,num do
+   R=(2*r_min+plus_r)*i
+   theta=j*dth
+   X=(R)*math.cos(theta)
+   Y=(R)*math.sin(theta)
+   Z=0
+   P[j]={X,Y,Z}
+   obj.draw(X,Y,Z)
+  end
+
+--‚»‚ÌŠÔ‚ğ–„‚ß‚é
+ Unum=i--–„‚ß‚é”
+ if(Unum>0)then
+  for j=1,num do
+   for k=1,Unum-1 do
+    if(j+1>num)then
+     next=j+1-num
+    else
+     next=j+1
+    end
+    --üŒ`
+    X=P[j][1]+(P[next][1]-P[j][1])*k/Unum
+    Y=P[j][2]+(P[next][2]-P[j][2])*k/Unum
+    Z=P[j][3]+(P[next][3]-P[j][3])*k/Unum
+    obj.draw(X,Y,Z)
+   end
+  end  
+ end
+
+end
+end

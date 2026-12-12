@@ -1,0 +1,19 @@
+@‰ñ“]ƒuƒ‰\
+--track0:”ÍˆÍ,0,100,0
+--track1:•`‰æ–‡”,3,100,30,1
+
+local NN=obj.track1
+local drz=obj.track0/NN
+local i
+
+obj.setoption("dst","tmp",obj.w,obj.h)
+
+obj.setoption("blend","alpha_add")
+
+for i=1,NN do
+
+obj.draw(0,0,0,1,1/NN,0,0,drz*i)
+
+end
+
+obj.load("tempbuffer")

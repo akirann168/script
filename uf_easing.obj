@@ -1,0 +1,68 @@
+--track0:区間番号,0,7,0,1
+--track1:XYZ,0,2,0,1
+--track2:許容率,0,10000,25,0.01
+--track3:ｸﾞﾗﾌﾀｲﾌﾟ,0,3,3,1
+--dialog:補助表示/chk,local P_VIEW=1;先頭優先結合/chk,local UNION_FIRST=0;グラフ描画精度,local MAX_DRAW_FRAME=1000
+--check0:グラフ表示,1;
+
+-- 固定パラメータを渡す
+if( g_uf_easing==nil ) then
+	g_uf_easing = {}
+end
+if( g_uf_easing[obj.layer] == nil ) then
+	g_uf_easing[obj.layer] = {
+		param = {
+			--区間設定側で設定
+			scale_time = nil,
+			layer = nil,
+			et_list = {},
+			cp_list = {},
+			bn_list = {},
+			br_list = {},
+			un_list = {},
+			ACCURACY = nil,
+			EXTRAM_USE = nil,
+			
+			--tra側で設定
+			param_list = {},
+			time_list = {},
+			v_list = {{},{},{}},
+		},
+		
+		--区間設定側で設定
+		section = nil,
+		link_index = nil,
+		margin = nil,
+		P_VIEW = nil,
+		G_VIEW = nil,
+		UNION_FIRST = nil,
+		EXTRAM_USE = nil,
+		
+		--tra側で設定
+		name_list = {},
+	}
+end
+
+g_uf_easing[obj.layer].param.fps = obj.framerate
+g_uf_easing[obj.layer].param.scale_time = 1/obj.framerate
+g_uf_easing[obj.layer].param.layer = obj.layer
+g_uf_easing[obj.layer].param.ACCURACY = ACCURACY and 1/(obj.framerate*ACCURACY*0.01) or 1/150
+g_uf_easing[obj.layer].param.UNION_FIRST = UNION_FIRST or 0
+g_uf_easing[obj.layer].param.EXTRAM_USE = 0
+
+g_uf_easing[obj.layer].section = obj.track0 or 0
+g_uf_easing[obj.layer].link_index = obj.track1 or 0
+g_uf_easing[obj.layer].tolerance = obj.track2/100 or 0.25
+g_uf_easing[obj.layer].graph_type = obj.track3 or 2
+g_uf_easing[obj.layer].margin = 0
+
+-- obj.getinfo("saving")で制御してもよいが、RAMプレビューでも消えるので一応やめておく
+g_uf_easing[obj.layer].P_VIEW = P_VIEW or 0
+g_uf_easing[obj.layer].G_VIEW = obj.check0 and 1 or 0
+g_uf_easing[obj.layer].S = 300
+g_uf_easing[obj.layer].MAX_DRAW_FRAME = MAX_DRAW_FRAME or 1000
+
+-- 何かしないとこのカスタムオブジェクトに追加したアニメーション効果が動かない？
+--obj.load("framebuffer") 
+-- フレームバッファだとグラフが複数ある場合に上書きされて困るので空文字とした
+obj.load("text"," ")

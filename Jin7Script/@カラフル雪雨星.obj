@@ -1,0 +1,177 @@
+@雪-改
+--track0:個数,1,4000,1500
+--track1:速度,-50,50,8
+--track2:方向,-50,50,0
+--track3:ゆらぎ幅,0,20,2
+--check0:カラフル化,1
+--dialog:サイズ,local size=15;色/col,local col=0xffff00;図形名/fig,local name="円";輝度を保持/chk,local br=1;ぼかし量,local bl=10;ゆらぎ速度,local f_speed=2;奥行き,local depth=15;XY回転/chk,local xyrd=0;回転速度ランダム化/chk,local rdch=0;Z回転速度倍速,local rrz=0;チラつき,local ral=0;単一オブジェクト化/chk,local collect=0
+
+local w,h,n,s,sp,fs,fw,xs,se,sc,t,p,r,x,y,hh,ss,vv,rt,rz,al,rx,ry
+
+if( collect == nil ) then
+	collect = 0
+end
+if( collect == 1 ) then
+	obj.setoption("drawtarget","tempbuffer",obj.screen_w,obj.screen_h)
+end
+obj.load("figure",name,col,size)
+obj.effect("ぼかし","範囲",bl)
+obj.effect()
+w = obj.screen_w/2 + obj.w
+h = obj.screen_h/2 + obj.h
+n = obj.track0
+s = obj.track1/10
+sp = obj.track2*obj.w
+s = s*obj.time
+fs = f_speed*obj.time*math.pi*2/10
+fw = obj.track3*obj.w
+xs = -w
+xe = w
+if( sp < 0 ) then
+	xe = xe-sp
+else
+	xs = xs-sp
+end
+
+for i=1,n do
+	if(rdch==1)then
+		rt	=obj.rand(-rrz*10,rrz*10,i,100)/10
+	else
+		rt	=rrz
+	end
+	rz	=obj.rand(-360,360,i,100)+360*rt*s
+	if(xyrd==1)then
+		rx	=obj.rand(-360,360,i,100)+360*rt*s
+		ry	=obj.rand(-360,360,i,100)+360*rt*s
+	else
+		rx	=0
+		ry	=0
+	end
+	sc = 1/(1+depth*i/n)
+	t = s*sc+obj.rand(0,1000,i,1000)/1000
+	p = math.floor(t)
+	t = t-p
+	r = fs+math.pi*2*obj.rand(0,1000,i,1001)/1000
+	x = obj.rand(xs,xe,i,p)+(math.sin(r)*fw+t*sp)*sc
+	y = t*h*2-h
+	if(obj.check0)then
+		hh,ss,vv=HSV(col) --h,s,v変換
+		ccol=HSV(hh+i*100,ss,vv)
+	obj.effect("単色化","color",ccol,"輝度を保持する",br)
+	else end
+	al	=math.max(0,1-(obj.rand(0,ral*10,i))/100)
+--	obj.effect("単色化","color",0xffff00,"輝度を保持する",1)
+	obj.draw(x,y,0,sc,al,rx,ry,rz);
+end
+if( collect == 1 ) then
+	obj.load("tempbuffer")
+end
+
+@雨-改
+--track0:個数,1,4000,1200
+--track1:速度,-10,10,4
+--track2:方向,-100,100,40
+--track3:拡散,0,100,20
+--check0:カラフル化,1
+--dialog:長さ,local size=4;色/col,local col=0xffff00;輝度を保持/chk,local br=1;奥行き,local depth=10;単一オブジェクト化/chk,local collect=0
+
+local s,n,sp,fw,s,w,h,xs,xe,t,p,l,x,y,r,hh,ss,vv,al
+
+if( collect == nil ) then
+	collect = 0
+end
+if( collect == 1 ) then
+	obj.setoption("drawtarget","tempbuffer",obj.screen_w,obj.screen_h)
+end
+s = obj.track1
+size = size*(obj.screen_h*math.abs(s)/obj.framerate+1)
+obj.load("figure","四角形",col,size)
+obj.effect("クリッピング","右",size-2)
+obj.effect("ぼかし","範囲",1)
+obj.effect("境界ぼかし","範囲",size/2,"縦横比",-100)
+obj.effect()
+n = obj.track0
+sp = obj.track2*obj.w
+fw = obj.track3*obj.w
+s = s*obj.time
+w = obj.screen_w/2 + obj.w + fw
+h = obj.screen_h/2 + obj.h
+xs = -w
+xe = w
+if( sp < 0 ) then
+	xe = xe-sp
+else
+	xs = xs-sp
+end
+for i=1,n do
+	sc = 1/(1+depth*i/n)
+	t = s*sc+obj.rand(0,1000,i,1000)/1000
+	p = math.floor(t)
+	t = t-p
+	l = sp+fw*obj.rand(-1000,1000,i,1001)/1000
+	x = obj.rand(xs,xe,i,p)+t*l
+	y = t*h*2-h
+	r = math.atan2(l,-h*2)*180/math.pi
+	if(obj.check0)then
+		hh,ss,vv=HSV(col) --h,s,v変換
+		ccol=HSV(hh+i*100,ss,vv)
+	obj.effect("単色化","color",ccol,"輝度を保持する",br)
+	end
+	obj.draw(x,y,0,sc,1,0,0,r);
+end
+if( collect == 1 ) then
+	obj.load("tempbuffer")
+end
+
+@星-改
+--track0:個数,1,4000,1500
+--track1:速度,-50,50,6
+--track2:広がり,0,50,12
+--track3:奥行き,0,50,20
+--check0:カラフル化,1
+--dialog:サイズ,size=20;色/col,local col=0xffff00;輝度を保持/chk,local br=1;図形名/fig,local name="円";フェードイン時間,local f_in=0.15;フェードアウト時間,local f_out=0.15;チラつき,local ral=0;全体回転,local rrz=0;
+
+local n,s,v,d,w,h,ow,oh,t,a,p,z,x,y,al,hh,ss,vv
+obj.load("figure",name,col,size)
+obj.effect("ぼかし","範囲",size/3)
+obj.effect()
+obj.setoption("billboard",3)	;-- 一応カメラ制御でも使えるように
+n = obj.track0
+s = obj.track1
+v = obj.track2
+d = obj.track3
+w = obj.screen_w/2
+h = obj.screen_h/2
+ow = obj.w/2
+oh = obj.h/2
+if( d ~= 0 ) then
+	s = s/d
+end
+if( s ~= 0 ) then
+	f_in = f_in*s
+	f_out = f_out*s
+end
+s = s*obj.time
+for i=1,n do
+	t = s+i/n
+	p = math.floor(t)
+	t = t-p
+	z = (1-t)*d*1024-512
+	x = obj.rand(-w,w,i,p)*v
+	y = obj.rand(-h,h,i,p)*v
+	a = 1
+	if( t < f_in ) then
+		a = a*t/f_in
+	end
+	if( 1-t < f_out ) then
+		a = a*(1-t)/f_out
+	end
+	if(obj.check0)then
+		hh,ss,vv=HSV(col) --h,s,v変換
+		ccol=HSV(hh+i*100,ss,vv)
+	obj.effect("単色化","color",ccol,"輝度を保持する",br)
+	end
+	al=math.max(0,1-(obj.rand(0,ral*10,i))/100)
+	obj.drawpoly(x-ow,y-oh,z,x+ow,y-oh,z,x+ow,y+oh,z,x-ow,y+oh,z, 0,0,obj.w,0,obj.w,obj.h,0,obj.h, a*al)
+	obj.rz=obj.time/obj.totaltime*(rrz*360)
+end

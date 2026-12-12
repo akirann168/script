@@ -1,0 +1,23 @@
+--track0:開始文字1,0,500,1,1
+--track1:終了文字1,0,500,2,1
+--track2:開始文字2,0,500,0,1
+--track3:終了文字2,0,500,0,1
+--check0:効果を逆転,0
+--dialog:開始文字3,local st3=0;終了文字3,local fn3=0;開始文字4,local st4=0;終了文字4,local fn4=0;
+
+if(
+(obj.track0<=obj.index+1 and obj.track1>=obj.index+1) or
+(obj.track2<=obj.index+1 and obj.track3>=obj.index+1) or
+(st3<=obj.index+1 and fn3>=obj.index+1) or
+(st4<=obj.index+1 and fn4>=obj.index+1)
+)then
+	if(obj.check0)then
+		obj.draw()
+	else end
+else
+	if(obj.check0)then
+	else
+		obj.draw()
+	end
+
+end

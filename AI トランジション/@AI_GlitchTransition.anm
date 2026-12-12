@@ -1,0 +1,584 @@
+@01 横帯グリッチ
+--track0:強度,0,100,85,1
+--track1:密度,0,100,55,1
+--track2:ノイズ,0,100,32,1
+--track3:更新間隔,1,8,2,1
+-- AviUtl 1.10 / ExEdit 0.92 / framebuffer media object
+-- 0-based frame; peak at the cut; deterministic noise
+local w,h=obj.w,obj.h
+local n=math.max(1,obj.totalframe)
+local f=math.max(0,obj.frame)
+if w<2 or h<2 or n<3 then return end
+local p=math.min(1,f/(n-1))
+local a=math.sin(math.pi*p)^0.85*obj.track0/100
+if a<0.0001 then return end
+local d=obj.track1/100
+local noise=obj.track2/100
+local tick=math.floor(f/math.max(1,obj.track3))
+local state=(tick*7919+1*104729+137)%2147483647
+local function rand()
+  state=(state*48271)%2147483647
+  return state/2147483647
+end
+local function clamp(v,l,r) return math.max(l,math.min(r,v)) end
+local function rect(x,y,bw,bh,u,v,sw,sh,alpha)
+  if bw<=0 or bh<=0 or sw<=0 or sh<=0 or alpha<=0 then return end
+  local x0,y0=x-w/2,y-h/2
+  local x1,y1=x0+bw,y0+bh
+  obj.drawpoly(x0,y0,0,x1,y0,0,x1,y1,0,x0,y1,0,
+    u,v,u+sw,v,u+sw,v+sh,u,v+sh,clamp(alpha,0,1))
+end
+local function band(y,bh,shift,alpha)
+  -- Wrap the source horizontally, without exposing empty edges.
+  local u=shift%w
+  if w-u>0 then rect(0,y,w-u,bh,u,y,w-u,bh,alpha) end
+  if u>0 then rect(w-u,y,u,bh,0,y,u,bh,alpha) end
+end
+local function base() rect(0,0,w,h,0,0,w,h,1) end
+local function blocks(count,scale)
+  for i=1,count do
+    local bw=math.min(w,math.max(1,math.floor(w*(0.025+rand()*0.20)*scale)))
+    local bh=math.min(h,math.max(1,math.floor(h*(0.012+rand()*0.095)*scale)))
+    local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+    local u=clamp(x+math.floor((rand()*2-1)*w*0.32*a),0,w-bw)
+    local v=clamp(y+math.floor((rand()*2-1)*h*0.16*a),0,h-bh)
+    rect(x,y,bw,bh,u,v,bw,bh,math.min(1,a*1.7))
+  end
+end
+local function tears(count,amount)
+  for i=1,count do
+    local bh=math.min(h,math.max(1,math.floor(h*(0.004+rand()*0.065))))
+    local y=math.floor(rand()*(h-bh))
+    band(y,bh,math.floor((rand()*2-1)*w*amount*a),math.min(1,a*2))
+  end
+end
+local function grain(mult,scan)
+  -- Geometry-based noise, no external DLL or texture.
+  if noise<=0 then return end
+  local count=math.floor((20+100*d)*noise*a*mult)
+  for k=1,2 do
+    obj.load("figure","四角形",k==1 and 0x000000 or 0xffffff,8)
+    local sw,sh=obj.w,obj.h
+    if sw>0 and sh>0 then
+      if scan and k==1 then
+        local step=math.max(4,math.floor(h/(42+55*d)))
+        for y=0,h-1,step do
+          rect(0,y,w,math.min(h-y,math.max(1,math.floor(step*0.18))),0,0,sw,sh,a*noise*0.30)
+        end
+      end
+      for i=1,count do
+        local bw=math.min(w,math.max(1,math.floor(w*(0.002+rand()*0.055))))
+        local bh=math.min(h,math.max(1,math.floor(h*(0.001+rand()*0.004))))
+        local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+        rect(x,y,bw,bh,0,0,sw,sh,a*noise*(0.12+rand()*0.42))
+      end
+    end
+  end
+end
+base()
+tears(math.floor(4+32*d),0.30)
+grain(0.65,false)
+
+@02 ブロック崩壊
+--track0:強度,0,100,90,1
+--track1:密度,0,100,65,1
+--track2:ノイズ,0,100,28,1
+--track3:更新間隔,1,8,2,1
+-- AviUtl 1.10 / ExEdit 0.92 / framebuffer media object
+-- 0-based frame; peak at the cut; deterministic noise
+local w,h=obj.w,obj.h
+local n=math.max(1,obj.totalframe)
+local f=math.max(0,obj.frame)
+if w<2 or h<2 or n<3 then return end
+local p=math.min(1,f/(n-1))
+local a=math.sin(math.pi*p)^0.85*obj.track0/100
+if a<0.0001 then return end
+local d=obj.track1/100
+local noise=obj.track2/100
+local tick=math.floor(f/math.max(1,obj.track3))
+local state=(tick*7919+2*104729+137)%2147483647
+local function rand()
+  state=(state*48271)%2147483647
+  return state/2147483647
+end
+local function clamp(v,l,r) return math.max(l,math.min(r,v)) end
+local function rect(x,y,bw,bh,u,v,sw,sh,alpha)
+  if bw<=0 or bh<=0 or sw<=0 or sh<=0 or alpha<=0 then return end
+  local x0,y0=x-w/2,y-h/2
+  local x1,y1=x0+bw,y0+bh
+  obj.drawpoly(x0,y0,0,x1,y0,0,x1,y1,0,x0,y1,0,
+    u,v,u+sw,v,u+sw,v+sh,u,v+sh,clamp(alpha,0,1))
+end
+local function band(y,bh,shift,alpha)
+  -- Wrap the source horizontally, without exposing empty edges.
+  local u=shift%w
+  if w-u>0 then rect(0,y,w-u,bh,u,y,w-u,bh,alpha) end
+  if u>0 then rect(w-u,y,u,bh,0,y,u,bh,alpha) end
+end
+local function base() rect(0,0,w,h,0,0,w,h,1) end
+local function blocks(count,scale)
+  for i=1,count do
+    local bw=math.min(w,math.max(1,math.floor(w*(0.025+rand()*0.20)*scale)))
+    local bh=math.min(h,math.max(1,math.floor(h*(0.012+rand()*0.095)*scale)))
+    local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+    local u=clamp(x+math.floor((rand()*2-1)*w*0.32*a),0,w-bw)
+    local v=clamp(y+math.floor((rand()*2-1)*h*0.16*a),0,h-bh)
+    rect(x,y,bw,bh,u,v,bw,bh,math.min(1,a*1.7))
+  end
+end
+local function tears(count,amount)
+  for i=1,count do
+    local bh=math.min(h,math.max(1,math.floor(h*(0.004+rand()*0.065))))
+    local y=math.floor(rand()*(h-bh))
+    band(y,bh,math.floor((rand()*2-1)*w*amount*a),math.min(1,a*2))
+  end
+end
+local function grain(mult,scan)
+  -- Geometry-based noise, no external DLL or texture.
+  if noise<=0 then return end
+  local count=math.floor((20+100*d)*noise*a*mult)
+  for k=1,2 do
+    obj.load("figure","四角形",k==1 and 0x000000 or 0xffffff,8)
+    local sw,sh=obj.w,obj.h
+    if sw>0 and sh>0 then
+      if scan and k==1 then
+        local step=math.max(4,math.floor(h/(42+55*d)))
+        for y=0,h-1,step do
+          rect(0,y,w,math.min(h-y,math.max(1,math.floor(step*0.18))),0,0,sw,sh,a*noise*0.30)
+        end
+      end
+      for i=1,count do
+        local bw=math.min(w,math.max(1,math.floor(w*(0.002+rand()*0.055))))
+        local bh=math.min(h,math.max(1,math.floor(h*(0.001+rand()*0.004))))
+        local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+        rect(x,y,bw,bh,0,0,sw,sh,a*noise*(0.12+rand()*0.42))
+      end
+    end
+  end
+end
+base()
+blocks(math.floor(6+48*d),1)
+tears(math.floor(2+6*d),0.12)
+grain(0.55,false)
+
+@03 VHS信号乱れ
+--track0:強度,0,100,75,1
+--track1:密度,0,100,55,1
+--track2:ノイズ,0,100,65,1
+--track3:更新間隔,1,8,2,1
+-- AviUtl 1.10 / ExEdit 0.92 / framebuffer media object
+-- 0-based frame; peak at the cut; deterministic noise
+local w,h=obj.w,obj.h
+local n=math.max(1,obj.totalframe)
+local f=math.max(0,obj.frame)
+if w<2 or h<2 or n<3 then return end
+local p=math.min(1,f/(n-1))
+local a=math.sin(math.pi*p)^0.85*obj.track0/100
+if a<0.0001 then return end
+local d=obj.track1/100
+local noise=obj.track2/100
+local tick=math.floor(f/math.max(1,obj.track3))
+local state=(tick*7919+3*104729+137)%2147483647
+local function rand()
+  state=(state*48271)%2147483647
+  return state/2147483647
+end
+local function clamp(v,l,r) return math.max(l,math.min(r,v)) end
+local function rect(x,y,bw,bh,u,v,sw,sh,alpha)
+  if bw<=0 or bh<=0 or sw<=0 or sh<=0 or alpha<=0 then return end
+  local x0,y0=x-w/2,y-h/2
+  local x1,y1=x0+bw,y0+bh
+  obj.drawpoly(x0,y0,0,x1,y0,0,x1,y1,0,x0,y1,0,
+    u,v,u+sw,v,u+sw,v+sh,u,v+sh,clamp(alpha,0,1))
+end
+local function band(y,bh,shift,alpha)
+  -- Wrap the source horizontally, without exposing empty edges.
+  local u=shift%w
+  if w-u>0 then rect(0,y,w-u,bh,u,y,w-u,bh,alpha) end
+  if u>0 then rect(w-u,y,u,bh,0,y,u,bh,alpha) end
+end
+local function base() rect(0,0,w,h,0,0,w,h,1) end
+local function blocks(count,scale)
+  for i=1,count do
+    local bw=math.min(w,math.max(1,math.floor(w*(0.025+rand()*0.20)*scale)))
+    local bh=math.min(h,math.max(1,math.floor(h*(0.012+rand()*0.095)*scale)))
+    local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+    local u=clamp(x+math.floor((rand()*2-1)*w*0.32*a),0,w-bw)
+    local v=clamp(y+math.floor((rand()*2-1)*h*0.16*a),0,h-bh)
+    rect(x,y,bw,bh,u,v,bw,bh,math.min(1,a*1.7))
+  end
+end
+local function tears(count,amount)
+  for i=1,count do
+    local bh=math.min(h,math.max(1,math.floor(h*(0.004+rand()*0.065))))
+    local y=math.floor(rand()*(h-bh))
+    band(y,bh,math.floor((rand()*2-1)*w*amount*a),math.min(1,a*2))
+  end
+end
+local function grain(mult,scan)
+  -- Geometry-based noise, no external DLL or texture.
+  if noise<=0 then return end
+  local count=math.floor((20+100*d)*noise*a*mult)
+  for k=1,2 do
+    obj.load("figure","四角形",k==1 and 0x000000 or 0xffffff,8)
+    local sw,sh=obj.w,obj.h
+    if sw>0 and sh>0 then
+      if scan and k==1 then
+        local step=math.max(4,math.floor(h/(42+55*d)))
+        for y=0,h-1,step do
+          rect(0,y,w,math.min(h-y,math.max(1,math.floor(step*0.18))),0,0,sw,sh,a*noise*0.30)
+        end
+      end
+      for i=1,count do
+        local bw=math.min(w,math.max(1,math.floor(w*(0.002+rand()*0.055))))
+        local bh=math.min(h,math.max(1,math.floor(h*(0.001+rand()*0.004))))
+        local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+        rect(x,y,bw,bh,0,0,sw,sh,a*noise*(0.12+rand()*0.42))
+      end
+    end
+  end
+end
+obj.effect("色調補正","彩度",100-65*a,"ｺﾝﾄﾗｽﾄ",100+12*a)
+base()
+local cy=math.floor(h*((p*1.5+0.15)%1))
+local bh=math.min(h-cy,math.max(1,math.floor(h*(0.04+0.13*d))))
+band(cy,bh,math.floor(w*a*0.22),math.min(1,1.8*a))
+tears(math.floor(3+20*d),0.11)
+grain(1.2,true)
+
+@04 ピクセル伸長
+--track0:強度,0,100,90,1
+--track1:密度,0,100,55,1
+--track2:ノイズ,0,100,22,1
+--track3:更新間隔,1,8,2,1
+-- AviUtl 1.10 / ExEdit 0.92 / framebuffer media object
+-- 0-based frame; peak at the cut; deterministic noise
+local w,h=obj.w,obj.h
+local n=math.max(1,obj.totalframe)
+local f=math.max(0,obj.frame)
+if w<2 or h<2 or n<3 then return end
+local p=math.min(1,f/(n-1))
+local a=math.sin(math.pi*p)^0.85*obj.track0/100
+if a<0.0001 then return end
+local d=obj.track1/100
+local noise=obj.track2/100
+local tick=math.floor(f/math.max(1,obj.track3))
+local state=(tick*7919+4*104729+137)%2147483647
+local function rand()
+  state=(state*48271)%2147483647
+  return state/2147483647
+end
+local function clamp(v,l,r) return math.max(l,math.min(r,v)) end
+local function rect(x,y,bw,bh,u,v,sw,sh,alpha)
+  if bw<=0 or bh<=0 or sw<=0 or sh<=0 or alpha<=0 then return end
+  local x0,y0=x-w/2,y-h/2
+  local x1,y1=x0+bw,y0+bh
+  obj.drawpoly(x0,y0,0,x1,y0,0,x1,y1,0,x0,y1,0,
+    u,v,u+sw,v,u+sw,v+sh,u,v+sh,clamp(alpha,0,1))
+end
+local function band(y,bh,shift,alpha)
+  -- Wrap the source horizontally, without exposing empty edges.
+  local u=shift%w
+  if w-u>0 then rect(0,y,w-u,bh,u,y,w-u,bh,alpha) end
+  if u>0 then rect(w-u,y,u,bh,0,y,u,bh,alpha) end
+end
+local function base() rect(0,0,w,h,0,0,w,h,1) end
+local function blocks(count,scale)
+  for i=1,count do
+    local bw=math.min(w,math.max(1,math.floor(w*(0.025+rand()*0.20)*scale)))
+    local bh=math.min(h,math.max(1,math.floor(h*(0.012+rand()*0.095)*scale)))
+    local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+    local u=clamp(x+math.floor((rand()*2-1)*w*0.32*a),0,w-bw)
+    local v=clamp(y+math.floor((rand()*2-1)*h*0.16*a),0,h-bh)
+    rect(x,y,bw,bh,u,v,bw,bh,math.min(1,a*1.7))
+  end
+end
+local function tears(count,amount)
+  for i=1,count do
+    local bh=math.min(h,math.max(1,math.floor(h*(0.004+rand()*0.065))))
+    local y=math.floor(rand()*(h-bh))
+    band(y,bh,math.floor((rand()*2-1)*w*amount*a),math.min(1,a*2))
+  end
+end
+local function grain(mult,scan)
+  -- Geometry-based noise, no external DLL or texture.
+  if noise<=0 then return end
+  local count=math.floor((20+100*d)*noise*a*mult)
+  for k=1,2 do
+    obj.load("figure","四角形",k==1 and 0x000000 or 0xffffff,8)
+    local sw,sh=obj.w,obj.h
+    if sw>0 and sh>0 then
+      if scan and k==1 then
+        local step=math.max(4,math.floor(h/(42+55*d)))
+        for y=0,h-1,step do
+          rect(0,y,w,math.min(h-y,math.max(1,math.floor(step*0.18))),0,0,sw,sh,a*noise*0.30)
+        end
+      end
+      for i=1,count do
+        local bw=math.min(w,math.max(1,math.floor(w*(0.002+rand()*0.055))))
+        local bh=math.min(h,math.max(1,math.floor(h*(0.001+rand()*0.004))))
+        local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+        rect(x,y,bw,bh,0,0,sw,sh,a*noise*(0.12+rand()*0.42))
+      end
+    end
+  end
+end
+base()
+for i=1,math.floor(4+35*d) do
+  local bw=math.min(w,math.max(1,math.floor(w*(0.06+0.40*rand())*a)))
+  local bh=math.min(h,math.max(1,math.floor(h*(0.012+rand()*0.14))))
+  local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+  local sw=math.max(1,math.floor(bw*(1-0.98*a)))
+  local u=clamp(x+math.floor((rand()*2-1)*w*0.12*a),0,w-sw)
+  rect(x,y,bw,bh,u,y,sw,bh,math.min(1,1.8*a))
+end
+grain(0.5,false)
+
+@05 モザイククラッシュ
+--track0:強度,0,100,90,1
+--track1:密度,0,100,60,1
+--track2:ノイズ,0,100,38,1
+--track3:更新間隔,1,8,2,1
+-- AviUtl 1.10 / ExEdit 0.92 / framebuffer media object
+-- 0-based frame; peak at the cut; deterministic noise
+local w,h=obj.w,obj.h
+local n=math.max(1,obj.totalframe)
+local f=math.max(0,obj.frame)
+if w<2 or h<2 or n<3 then return end
+local p=math.min(1,f/(n-1))
+local a=math.sin(math.pi*p)^0.85*obj.track0/100
+if a<0.0001 then return end
+local d=obj.track1/100
+local noise=obj.track2/100
+local tick=math.floor(f/math.max(1,obj.track3))
+local state=(tick*7919+5*104729+137)%2147483647
+local function rand()
+  state=(state*48271)%2147483647
+  return state/2147483647
+end
+local function clamp(v,l,r) return math.max(l,math.min(r,v)) end
+local function rect(x,y,bw,bh,u,v,sw,sh,alpha)
+  if bw<=0 or bh<=0 or sw<=0 or sh<=0 or alpha<=0 then return end
+  local x0,y0=x-w/2,y-h/2
+  local x1,y1=x0+bw,y0+bh
+  obj.drawpoly(x0,y0,0,x1,y0,0,x1,y1,0,x0,y1,0,
+    u,v,u+sw,v,u+sw,v+sh,u,v+sh,clamp(alpha,0,1))
+end
+local function band(y,bh,shift,alpha)
+  -- Wrap the source horizontally, without exposing empty edges.
+  local u=shift%w
+  if w-u>0 then rect(0,y,w-u,bh,u,y,w-u,bh,alpha) end
+  if u>0 then rect(w-u,y,u,bh,0,y,u,bh,alpha) end
+end
+local function base() rect(0,0,w,h,0,0,w,h,1) end
+local function blocks(count,scale)
+  for i=1,count do
+    local bw=math.min(w,math.max(1,math.floor(w*(0.025+rand()*0.20)*scale)))
+    local bh=math.min(h,math.max(1,math.floor(h*(0.012+rand()*0.095)*scale)))
+    local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+    local u=clamp(x+math.floor((rand()*2-1)*w*0.32*a),0,w-bw)
+    local v=clamp(y+math.floor((rand()*2-1)*h*0.16*a),0,h-bh)
+    rect(x,y,bw,bh,u,v,bw,bh,math.min(1,a*1.7))
+  end
+end
+local function tears(count,amount)
+  for i=1,count do
+    local bh=math.min(h,math.max(1,math.floor(h*(0.004+rand()*0.065))))
+    local y=math.floor(rand()*(h-bh))
+    band(y,bh,math.floor((rand()*2-1)*w*amount*a),math.min(1,a*2))
+  end
+end
+local function grain(mult,scan)
+  -- Geometry-based noise, no external DLL or texture.
+  if noise<=0 then return end
+  local count=math.floor((20+100*d)*noise*a*mult)
+  for k=1,2 do
+    obj.load("figure","四角形",k==1 and 0x000000 or 0xffffff,8)
+    local sw,sh=obj.w,obj.h
+    if sw>0 and sh>0 then
+      if scan and k==1 then
+        local step=math.max(4,math.floor(h/(42+55*d)))
+        for y=0,h-1,step do
+          rect(0,y,w,math.min(h-y,math.max(1,math.floor(step*0.18))),0,0,sw,sh,a*noise*0.30)
+        end
+      end
+      for i=1,count do
+        local bw=math.min(w,math.max(1,math.floor(w*(0.002+rand()*0.055))))
+        local bh=math.min(h,math.max(1,math.floor(h*(0.001+rand()*0.004))))
+        local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+        rect(x,y,bw,bh,0,0,sw,sh,a*noise*(0.12+rand()*0.42))
+      end
+    end
+  end
+end
+local size=math.max(1,math.floor(1+a*(8+65*d)*w/1920))
+obj.effect("モザイク","サイズ",size,"タイル風",0)
+base()
+blocks(math.floor(5+25*d),0.8)
+grain(0.8,false)
+
+@06 モノクロ信号破断
+--track0:強度,0,100,85,1
+--track1:密度,0,100,60,1
+--track2:ノイズ,0,100,68,1
+--track3:更新間隔,1,8,2,1
+-- AviUtl 1.10 / ExEdit 0.92 / framebuffer media object
+-- 0-based frame; peak at the cut; deterministic noise
+local w,h=obj.w,obj.h
+local n=math.max(1,obj.totalframe)
+local f=math.max(0,obj.frame)
+if w<2 or h<2 or n<3 then return end
+local p=math.min(1,f/(n-1))
+local a=math.sin(math.pi*p)^0.85*obj.track0/100
+if a<0.0001 then return end
+local d=obj.track1/100
+local noise=obj.track2/100
+local tick=math.floor(f/math.max(1,obj.track3))
+local state=(tick*7919+6*104729+137)%2147483647
+local function rand()
+  state=(state*48271)%2147483647
+  return state/2147483647
+end
+local function clamp(v,l,r) return math.max(l,math.min(r,v)) end
+local function rect(x,y,bw,bh,u,v,sw,sh,alpha)
+  if bw<=0 or bh<=0 or sw<=0 or sh<=0 or alpha<=0 then return end
+  local x0,y0=x-w/2,y-h/2
+  local x1,y1=x0+bw,y0+bh
+  obj.drawpoly(x0,y0,0,x1,y0,0,x1,y1,0,x0,y1,0,
+    u,v,u+sw,v,u+sw,v+sh,u,v+sh,clamp(alpha,0,1))
+end
+local function band(y,bh,shift,alpha)
+  -- Wrap the source horizontally, without exposing empty edges.
+  local u=shift%w
+  if w-u>0 then rect(0,y,w-u,bh,u,y,w-u,bh,alpha) end
+  if u>0 then rect(w-u,y,u,bh,0,y,u,bh,alpha) end
+end
+local function base() rect(0,0,w,h,0,0,w,h,1) end
+local function blocks(count,scale)
+  for i=1,count do
+    local bw=math.min(w,math.max(1,math.floor(w*(0.025+rand()*0.20)*scale)))
+    local bh=math.min(h,math.max(1,math.floor(h*(0.012+rand()*0.095)*scale)))
+    local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+    local u=clamp(x+math.floor((rand()*2-1)*w*0.32*a),0,w-bw)
+    local v=clamp(y+math.floor((rand()*2-1)*h*0.16*a),0,h-bh)
+    rect(x,y,bw,bh,u,v,bw,bh,math.min(1,a*1.7))
+  end
+end
+local function tears(count,amount)
+  for i=1,count do
+    local bh=math.min(h,math.max(1,math.floor(h*(0.004+rand()*0.065))))
+    local y=math.floor(rand()*(h-bh))
+    band(y,bh,math.floor((rand()*2-1)*w*amount*a),math.min(1,a*2))
+  end
+end
+local function grain(mult,scan)
+  -- Geometry-based noise, no external DLL or texture.
+  if noise<=0 then return end
+  local count=math.floor((20+100*d)*noise*a*mult)
+  for k=1,2 do
+    obj.load("figure","四角形",k==1 and 0x000000 or 0xffffff,8)
+    local sw,sh=obj.w,obj.h
+    if sw>0 and sh>0 then
+      if scan and k==1 then
+        local step=math.max(4,math.floor(h/(42+55*d)))
+        for y=0,h-1,step do
+          rect(0,y,w,math.min(h-y,math.max(1,math.floor(step*0.18))),0,0,sw,sh,a*noise*0.30)
+        end
+      end
+      for i=1,count do
+        local bw=math.min(w,math.max(1,math.floor(w*(0.002+rand()*0.055))))
+        local bh=math.min(h,math.max(1,math.floor(h*(0.001+rand()*0.004))))
+        local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+        rect(x,y,bw,bh,0,0,sw,sh,a*noise*(0.12+rand()*0.42))
+      end
+    end
+  end
+end
+obj.effect("色調補正","彩度",100*(1-a),"ｺﾝﾄﾗｽﾄ",100+45*a,"明るさ",100-12*a)
+base()
+tears(math.floor(6+30*d),0.22)
+grain(1.5,true)
+
+@07 デジタル複合
+--track0:強度,0,100,90,1
+--track1:密度,0,100,70,1
+--track2:ノイズ,0,100,42,1
+--track3:更新間隔,1,8,2,1
+-- AviUtl 1.10 / ExEdit 0.92 / framebuffer media object
+-- 0-based frame; peak at the cut; deterministic noise
+local w,h=obj.w,obj.h
+local n=math.max(1,obj.totalframe)
+local f=math.max(0,obj.frame)
+if w<2 or h<2 or n<3 then return end
+local p=math.min(1,f/(n-1))
+local a=math.sin(math.pi*p)^0.85*obj.track0/100
+if a<0.0001 then return end
+local d=obj.track1/100
+local noise=obj.track2/100
+local tick=math.floor(f/math.max(1,obj.track3))
+local state=(tick*7919+7*104729+137)%2147483647
+local function rand()
+  state=(state*48271)%2147483647
+  return state/2147483647
+end
+local function clamp(v,l,r) return math.max(l,math.min(r,v)) end
+local function rect(x,y,bw,bh,u,v,sw,sh,alpha)
+  if bw<=0 or bh<=0 or sw<=0 or sh<=0 or alpha<=0 then return end
+  local x0,y0=x-w/2,y-h/2
+  local x1,y1=x0+bw,y0+bh
+  obj.drawpoly(x0,y0,0,x1,y0,0,x1,y1,0,x0,y1,0,
+    u,v,u+sw,v,u+sw,v+sh,u,v+sh,clamp(alpha,0,1))
+end
+local function band(y,bh,shift,alpha)
+  -- Wrap the source horizontally, without exposing empty edges.
+  local u=shift%w
+  if w-u>0 then rect(0,y,w-u,bh,u,y,w-u,bh,alpha) end
+  if u>0 then rect(w-u,y,u,bh,0,y,u,bh,alpha) end
+end
+local function base() rect(0,0,w,h,0,0,w,h,1) end
+local function blocks(count,scale)
+  for i=1,count do
+    local bw=math.min(w,math.max(1,math.floor(w*(0.025+rand()*0.20)*scale)))
+    local bh=math.min(h,math.max(1,math.floor(h*(0.012+rand()*0.095)*scale)))
+    local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+    local u=clamp(x+math.floor((rand()*2-1)*w*0.32*a),0,w-bw)
+    local v=clamp(y+math.floor((rand()*2-1)*h*0.16*a),0,h-bh)
+    rect(x,y,bw,bh,u,v,bw,bh,math.min(1,a*1.7))
+  end
+end
+local function tears(count,amount)
+  for i=1,count do
+    local bh=math.min(h,math.max(1,math.floor(h*(0.004+rand()*0.065))))
+    local y=math.floor(rand()*(h-bh))
+    band(y,bh,math.floor((rand()*2-1)*w*amount*a),math.min(1,a*2))
+  end
+end
+local function grain(mult,scan)
+  -- Geometry-based noise, no external DLL or texture.
+  if noise<=0 then return end
+  local count=math.floor((20+100*d)*noise*a*mult)
+  for k=1,2 do
+    obj.load("figure","四角形",k==1 and 0x000000 or 0xffffff,8)
+    local sw,sh=obj.w,obj.h
+    if sw>0 and sh>0 then
+      if scan and k==1 then
+        local step=math.max(4,math.floor(h/(42+55*d)))
+        for y=0,h-1,step do
+          rect(0,y,w,math.min(h-y,math.max(1,math.floor(step*0.18))),0,0,sw,sh,a*noise*0.30)
+        end
+      end
+      for i=1,count do
+        local bw=math.min(w,math.max(1,math.floor(w*(0.002+rand()*0.055))))
+        local bh=math.min(h,math.max(1,math.floor(h*(0.001+rand()*0.004))))
+        local x=math.floor(rand()*(w-bw)); local y=math.floor(rand()*(h-bh))
+        rect(x,y,bw,bh,0,0,sw,sh,a*noise*(0.12+rand()*0.42))
+      end
+    end
+  end
+end
+local shift=math.floor(a*w/1920*(8+20*d))
+if shift>0 then obj.effect("色ずれ","ずれ幅",shift,"角度",0,"強さ",math.floor(65*a),"type",0) end
+base()
+tears(math.floor(5+26*d),0.28)
+blocks(math.floor(4+22*d),0.75)
+grain(0.85,false)
