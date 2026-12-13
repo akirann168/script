@@ -1,39 +1,27 @@
-# AviUtl スクリプトの自動同期
+# .anm 登録時の取り込み
 
-Windows で Git for Windows を使い、`akirann168/script` を HTTPS でクローンした環境向けです。タスクは登録したユーザーのログオン中に5分ごとに動作します。
+`AI トランジション/` 内の `.anm` を GitHub の `main` に追加・更新した直後だけ、Windows のクローンに一度取り込みます。定期実行や常駐プロセスは使いません。
 
-## 初回登録
+## 旧タスクを登録していた場合
 
-ローカルクローンの `main` で、PowerShell から次を実行します。最初の `pull` で認証を求められたら、GitHub にサインインしてください。
+以前の `AviUtl-AnmSync` は PC 内のコピーを実行するので、リポジトリを更新しても停止しません。Windows の PowerShell で次を一度実行すると、登録済みの場合だけ以降の定期実行を無効にできます。
+
+```powershell
+Get-ScheduledTask -TaskName 'AviUtl-AnmSync' -TaskPath '\' -ErrorAction SilentlyContinue |
+    Disable-ScheduledTask
+```
+
+## 登録したコミットを一度だけ取り込む
+
+Codex が Windows のクローンを操作できる場合は、プッシュ後にそこで実行します。クラウドから PC に接続できない場合は、Windows の PowerShell で実行してください。今回 GitHub に登録したコミット ID を入力します。
 
 ```powershell
 Set-Location -LiteralPath 'C:\Users\user\Documents\application\aviutl110\script' -ErrorAction Stop
-if ((git branch --show-current) -ne 'main') { throw 'main ブランチで実行してください。' }
-git pull --ff-only origin main
-if ($LASTEXITCODE -eq 0) {
-    powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Sync-Anm.ps1 -Install
-}
+$commit = Read-Host 'コミット ID（7桁以上）'
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tools\Sync-Anm.ps1 -Commit $commit
 ```
 
-登録時に一度同期し、以降はタスク スケジューラの `AviUtl-AnmSync` がバックグラウンドで実行します。`RemoteSigned` の指定は起動した PowerShell プロセスだけに適用されます。
-
-`AI トランジション/` 配下の `.anm` に差分があると、通常の `git pull --ff-only` と同様、ほかのファイルも含めて `main` を最新に進めます。別ブランチで作業中の場合や、未コミットの変更、未追跡ファイル、ローカル独自のコミットがある場合は取り込みを保留します。作業内容を確認して解消すると、次の定期実行で再試行します。
-
-## 確認と解除
-
-```powershell
-# すぐに同期を開始
-Start-ScheduledTask -TaskName AviUtl-AnmSync
-
-# 最終実行時刻・終了コードと、直近の同期結果を確認
-Get-ScheduledTaskInfo -TaskName AviUtl-AnmSync
-Get-Content -LiteralPath .\.git\AviUtl-AnmSync.log
-```
-
-登録を解除するには、次を実行します。
-
-```powershell
-Unregister-ScheduledTask -TaskName AviUtl-AnmSync
-```
-
-定期タスクは登録時のコピー `.git/Sync-Anm.ps1` を使用します。同期処理自体を更新したい場合は、登録を解除してから、最新版の内容を確認して再登録してください。
+- 旧版のスクリプトを使用中で、対象の登録が `origin/main` の最新なら、初回は ID の入力行と `-Commit $commit` を省略して実行できます。更新後のスクリプトでも、省略時は `origin/main` の先頭が対象です。
+- 取り込み先は `script` リポジトリです。指定のコミットまでの変更には `AI トランジション` 以外のファイルも含まれます。指定より後のコミットは取り込みません。
+- 接続先は HTTPS の `github.com/akirann168/script` です。対象が `origin/main` に存在し、対象のコミット自体に `.anm` の追加・更新がある場合に限り、早送りで取り込みます。
+- 別のブランチで作業中、未コミットの変更あり、履歴の分岐などの場合は作業内容を保持して停止します。自動再試行はありません。
