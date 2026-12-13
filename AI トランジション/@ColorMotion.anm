@@ -1,0 +1,742 @@
+@01 カードウェーブ
+--track0:横枚数,2,16,8,1
+--track1:時間差%,0,65,48,1
+--track2:遠近感%,0,40,25,1
+--track3:中央保持%,0,40,0,1
+--check0:方向反転,0
+--dialog:主色/col,col1=0x3454DE;中間色/col,col2=0x69B8FF;先端色/col,col3=0xE0F8FF;
+local n = math.floor(obj.totalframe+0.5)
+if n < 4 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t = before and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+t = t/(1-obj.track3/100)
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local a,b = w/2+2,h/2+2
+local colors = {col1 or 0x3454DE,col2 or 0x69B8FF,col3 or 0xE0F8FF}
+local function ink(i)
+    obj.load("figure","四角形",colors[i],16)
+end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+obj.draw()
+if t >= 1 then
+    ink(1)
+    obj.drawpoly(-a,-b,0, a,-b,0, a,b,0, -a,b,0)
+    return
+end
+local count = math.floor(obj.track0+0.5)
+local dir = obj.check0 and -1 or 1
+obj.setoption("antialias",1)
+-- 斜めに伝わる回転。奥と手前の辺を別々に投影する。
+local rows = math.max(2,math.min(20,math.floor(count*h/w+0.5)))
+local dx,dy = w/count,h/rows
+local lag = obj.track1/100
+if not before then dir = -dir end
+for i=3,1,-1 do
+    ink(i)
+    for y=0,rows-1 do
+        for x=0,count-1 do
+            local d = (x/(count-1)+y/(rows-1))/2
+            if dir < 0 then d = 1-d end
+            local v = ease(((t-lag*d)/(1-lag)-(3-i)*0.12)/0.76)
+            if v > 0.00001 then
+                local r = (1-v)*math.pi/2
+                local depth = dir*math.sin(r)*obj.track2/100
+                local l,rh = 1/(1+depth),1/(1-depth)
+                local cx,cy = (x+0.5)*dx-w/2,(y+0.5)*dy-h/2
+                local sx,sy = (dx/2+1.5)*math.cos(r),dy/2+1.5
+                obj.drawpoly(cx-sx*l,cy-sy*l,0, cx+sx*rh,cy-sy*rh,0,
+                             cx+sx*rh,cy+sy*rh,0, cx-sx*l,cy+sy*l,0)
+            end
+        end
+    end
+end
+
+@02 リングスピン
+--track0:リング数,3,10,6,1
+--track1:羽根数,1,5,2,1
+--track2:回転角,0,180,75,1
+--track3:中央保持%,0,40,0,1
+--check0:回転反転,0
+--dialog:主色/col,col1=0x127D89;中間色/col,col2=0x8ADCD7;先端色/col,col3=0xF0FFFB;
+local n = math.floor(obj.totalframe+0.5)
+if n < 4 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t = before and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+t = t/(1-obj.track3/100)
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local a,b = w/2+2,h/2+2
+local colors = {col1 or 0x127D89,col2 or 0x8ADCD7,col3 or 0xF0FFFB}
+local function ink(i)
+    obj.load("figure","四角形",colors[i],16)
+end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+obj.draw()
+if t >= 1 then
+    ink(1)
+    obj.drawpoly(-a,-b,0, a,-b,0, a,b,0, -a,b,0)
+    return
+end
+local count = math.floor(obj.track0+0.5)
+local dir = obj.check0 and -1 or 1
+obj.setoption("antialias",1)
+-- 同心円を交互に回す。中央から主色で輪の内側を埋める。
+local radius = math.sqrt(a*a+b*b)*1.02
+local arms = math.floor(obj.track1+0.5)
+local span = 2*math.pi/arms
+local turn = math.rad(obj.track2)*(t-1)
+local fill = radius*ease((t-0.39)/0.61)
+for j=1,count do
+    local inner = (j-1)*radius/count
+    local outer = j*radius/count+1
+    local v = ease((t-0.28*(j-1)/(count-1))/0.54)
+    if v > 0.0001 and outer > fill then
+        ink(1+(j-1)%3)
+        local s = (j%2==0 and -dir or dir)*(before and 1 or -1)
+        local start = -math.pi/2+s*(turn+span*0.13*j)
+        if s < 0 then start = start-span*v end
+        local parts = math.ceil(72*v/arms)
+        local delta = span*v/parts
+        local ri = math.max(0.05,inner-2)
+        for arm=0,arms-1 do
+            for m=0,parts-1 do
+                local p = start+arm*span+m*delta
+                local q = p+delta+math.min(0.16*delta,math.max(0.007,3/outer))
+                local c,d,e,f = math.cos(p),math.sin(p),math.cos(q),math.sin(q)
+                obj.drawpoly(ri*c,ri*d,0, outer*c,outer*d,0,
+                             outer*e,outer*f,0, ri*e,ri*f,0)
+            end
+        end
+    end
+end
+if fill > 0 then
+    obj.load("figure","円",colors[1],512)
+    obj.drawpoly(-fill,-fill,0, fill,-fill,0, fill,fill,0, -fill,fill,0)
+end
+
+@03 クロスリボン
+--track0:段数,3,14,7,1
+--track1:回転角,0,65,16,1
+--track2:色間隔%,0,28,13,1
+--track3:中央保持%,0,40,0,1
+--check0:回転反転,0
+--dialog:主色/col,col1=0xEC4055;中間色/col,col2=0xFFF5E8;先端色/col,col3=0x9AD8DA;
+local n = math.floor(obj.totalframe+0.5)
+if n < 4 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t = before and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+t = t/(1-obj.track3/100)
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local a,b = w/2+2,h/2+2
+local colors = {col1 or 0xEC4055,col2 or 0xFFF5E8,col3 or 0x9AD8DA}
+local function ink(i)
+    obj.load("figure","四角形",colors[i],16)
+end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+obj.draw()
+if t >= 1 then
+    ink(1)
+    obj.drawpoly(-a,-b,0, a,-b,0, a,b,0, -a,b,0)
+    return
+end
+local gap = obj.track2/100
+local function edge(i)
+    return ease((t-(3-i)*gap)/(1-2*gap))
+end
+local count = math.floor(obj.track0+0.5)
+local dir = obj.check0 and -1 or 1
+obj.setoption("antialias",1)
+-- 斜めの十字を階段状に広げ、中心を軸にひねる。
+local angle = math.rad(45+dir*obj.track1*(before and t-1 or 1-t))
+local c,s = math.cos(angle),math.sin(angle)
+local r = math.max(a*math.abs(c)+b*math.abs(s),a*math.abs(s)+b*math.abs(c))
+local step = r/(count+0.5)
+for i=3,1,-1 do
+    ink(i)
+    local v = edge(i)
+    for j=-count,count do
+        local d = math.sqrt(math.abs(j)/count)
+        local x = r*ease((v-0.72*d)/0.28)
+        if x > 0.001 then
+            local u,z = (j-0.5)*step-1.5,(j+0.5)*step+1.5
+            obj.drawpoly(-x*c-u*s,-x*s+u*c,0, x*c-u*s,x*s+u*c,0,
+                          x*c-z*s,x*s+z*c,0, -x*c-z*s,-x*s+z*c,0)
+            obj.drawpoly(u*c+x*s,u*s-x*c,0, z*c+x*s,z*s-x*c,0,
+                         z*c-x*s,z*s+x*c,0, u*c-x*s,u*s+x*c,0)
+        end
+    end
+end
+
+@04 ラウンドバー
+--track0:本数,3,20,7,1
+--track1:時間差%,0,60,28,1
+--track2:色間隔%,0,25,12,1
+--track3:中央保持%,0,40,0,1
+--check0:右から,0
+--dialog:主色/col,col1=0xFF971A;中間色/col,col2=0xFFF2D5;先端色/col,col3=0x1EC2B7;
+local n = math.floor(obj.totalframe+0.5)
+if n < 4 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t = before and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+t = t/(1-obj.track3/100)
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local a,b = w/2+2,h/2+2
+local colors = {col1 or 0xFF971A,col2 or 0xFFF2D5,col3 or 0x1EC2B7}
+local function ink(i)
+    obj.load("figure","四角形",colors[i],16)
+end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+obj.draw()
+if t >= 1 then
+    ink(1)
+    obj.drawpoly(-a,-b,0, a,-b,0, a,b,0, -a,b,0)
+    return
+end
+local function rect(l,u,r,d)
+    obj.drawpoly(l,u,0, r,u,0, r,d,0, l,d,0)
+end
+local count = math.floor(obj.track0+0.5)
+local dir = obj.check0 and -1 or 1
+obj.setoption("antialias",1)
+-- 色ごとに帯をまとめてから円形の先端を描く。
+local pitch = h/count
+local r = pitch/2+1
+local lag = obj.track1/100
+if not before then dir = -dir end
+for i=3,1,-1 do
+    local tips = {}
+    ink(i)
+    local gap = obj.track2/100
+    for j=1,count do
+        local d = math.abs(2*j-count-1)/(count-1)
+        if not before then d = 1-d end
+        local v = ease(((t-lag*d)/(1-lag)-(3-i)*gap)/(1-2*gap))
+        if v > 0 then
+            local y = (j-0.5)*pitch-h/2
+            local x = (a+r)*(2*v-1)
+            if x > -a then
+                if dir > 0 then rect(-a,y-r,x,y+r)
+                else rect(-x,y-r,a,y+r) end
+            end
+            tips[j] = dir*x
+        end
+    end
+    obj.load("figure","円",colors[i],128)
+    for j=1,count do
+        local x,y = tips[j],(j-0.5)*pitch-h/2
+        if x then rect(x-r,y-r,x+r,y+r) end
+    end
+end
+
+@05 ピクセル波
+--track0:横分割,6,32,21,1
+--track1:散らばり%,0,90,43,1
+--track2:パターン,1,99,7,1
+--track3:中央保持%,0,40,0,1
+--check0:方向反転,0
+--dialog:主色/col,col1=0x1651B8;中間色/col,col2=0x71B2FA;先端色/col,col3=0xE2F4FF;
+local n = math.floor(obj.totalframe+0.5)
+if n < 4 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t = before and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+t = t/(1-obj.track3/100)
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local a,b = w/2+2,h/2+2
+local colors = {col1 or 0x1651B8,col2 or 0x71B2FA,col3 or 0xE2F4FF}
+local function ink(i)
+    obj.load("figure","四角形",colors[i],16)
+end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+obj.draw()
+if t >= 1 then
+    ink(1)
+    obj.drawpoly(-a,-b,0, a,-b,0, a,b,0, -a,b,0)
+    return
+end
+local function rect(l,u,r,d)
+    obj.drawpoly(l,u,0, r,u,0, r,d,0, l,d,0)
+end
+local count = math.floor(obj.track0+0.5)
+local dir = obj.check0 and -1 or 1
+-- タイルごとの出現順はフレームを行き来しても一定。
+local rows = math.max(2,math.min(36,math.floor(count*h/w+0.5)))
+local dx,dy = w/count,h/rows
+local seed = math.floor(obj.track2+0.5)
+local scatter = obj.track1/100
+if not before then dir = -dir end
+for i=3,1,-1 do
+    ink(i)
+    for y=0,rows-1 do
+        for x=0,count-1 do
+            local u = (x+0.5)/count
+            local noise = (math.sin(x*31.7+y*17.9+seed*2.3)*4521.13)%1
+            local d = u+(noise-u)*scatter
+            if dir < 0 then d = 1-d end
+            local p = (t-0.83*d)/0.30
+            if p > (3-i)*0.28 and (i==1 or p <= (4-i)*0.28) then
+                local l,r = math.floor(x*dx),math.floor((x+1)*dx)
+                local top,bot = math.floor(y*dy),math.floor((y+1)*dy)
+                if r>l and bot>top then
+                    rect(l-w/2-1,top-h/2-1,r-w/2+1,bot-h/2+1)
+                end
+            end
+        end
+    end
+end
+
+@06 ダイヤ格子
+--track0:密度,3,16,8,1
+--track1:時間差%,0,55,24,1
+--track2:色間隔%,0,25,14,1
+--track3:中央保持%,0,40,0,1
+--check0:外側から,0
+--dialog:主色/col,col1=0x135D53;中間色/col,col2=0x37DB97;先端色/col,col3=0xD6FFAD;
+local n = math.floor(obj.totalframe+0.5)
+if n < 4 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t = before and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+t = t/(1-obj.track3/100)
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local a,b = w/2+2,h/2+2
+local colors = {col1 or 0x135D53,col2 or 0x37DB97,col3 or 0xD6FFAD}
+local function ink(i)
+    obj.load("figure","四角形",colors[i],16)
+end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+obj.draw()
+if t >= 1 then
+    ink(1)
+    obj.drawpoly(-a,-b,0, a,-b,0, a,b,0, -a,b,0)
+    return
+end
+local count = math.floor(obj.track0+0.5)
+obj.setoption("antialias",1)
+-- 一段おきに半ピッチずらし、菱形の格子を作る。
+local size = math.max(w,h)/count
+local nx,ny = math.ceil(a/size),math.ceil(b/size)
+local lag,gap = obj.track1/100,obj.track2/100
+for i=3,1,-1 do
+    ink(i)
+    for j=-ny,ny do
+        for k=-nx,nx do
+            if (j+k)%2 == 0 then
+                local x,y = k*size,j*size
+                local d = math.min(1,math.sqrt((x*x+y*y)/(a*a+b*b)))
+                if obj.check0 == before then d = 1-d end
+                local v = ease(((t-d*lag)/(1-lag)-(3-i)*gap)/(1-2*gap))
+                local r = (size+2)*v
+                if r > 0.001 then
+                    obj.drawpoly(x,y-r,0, x+r,y,0, x,y+r,0, x-r,y,0)
+                end
+            end
+        end
+    end
+end
+
+@07 花びらスピン
+--track0:枚数,3,9,5,1
+--track1:回転角,0,270,128,1
+--track2:ふち幅%,0,12,2,1
+--track3:中央保持%,0,40,0,1
+--check0:回転反転,0
+--dialog:主色/col,col1=0xFF879A;中間色/col,col2=0xFFE2B6;先端色/col,col3=0xB3EDEE;
+local n = math.floor(obj.totalframe+0.5)
+if n < 4 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t = before and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+t = t/(1-obj.track3/100)
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local a,b = w/2+2,h/2+2
+local colors = {col1 or 0xFF879A,col2 or 0xFFE2B6,col3 or 0xB3EDEE}
+local function ink(i)
+    obj.load("figure","四角形",colors[i],16)
+end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+obj.draw()
+if t >= 1 then
+    ink(1)
+    obj.drawpoly(-a,-b,0, a,-b,0, a,b,0, -a,b,0)
+    return
+end
+local function rect(l,u,r,d)
+    obj.drawpoly(l,u,0, r,u,0, r,d,0, l,d,0)
+end
+local count = math.floor(obj.track0+0.5)
+local dir = obj.check0 and -1 or 1
+obj.setoption("antialias",1)
+-- 円の中心を公転させ、重なる花びらの縁を描く。
+local r = math.sqrt(a*a+b*b)*1.02
+local orbit = 0.56*r*ease(t/0.85)
+local turn = math.rad(dir*obj.track1)*(before and t-1 or 1-t)
+local size = r*0.67*ease(t/0.84)
+local border = obj.track2/100*size
+local function disc(c,x,y,z)
+    if z < 0.001 then return end
+    obj.load("figure","円",c,256)
+    rect(x-z,y-z,x+z,y+z)
+end
+for j=1,count do
+    local angle = turn+2*math.pi*j/count
+    local x,y = orbit*math.cos(angle),orbit*math.sin(angle)
+    if border > 0 then disc(0xFFFFFF,x,y,size+border) end
+    disc(colors[2+j%2],x,y,size)
+end
+disc(colors[1],0,0,r*ease((t-0.42)/0.58))
+
+@08 風車ワイプ
+--track0:羽根数,3,16,7,1
+--track1:回転角,0,180,38,1
+--track2:色間隔%,0,28,12,1
+--track3:中央保持%,0,40,0,1
+--check0:回転反転,0
+--dialog:主色/col,col1=0x1F5376;中間色/col,col2=0xFDB337;先端色/col,col3=0xFFF0CF;
+local n = math.floor(obj.totalframe+0.5)
+if n < 4 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t = before and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+t = t/(1-obj.track3/100)
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local a,b = w/2+2,h/2+2
+local colors = {col1 or 0x1F5376,col2 or 0xFDB337,col3 or 0xFFF0CF}
+local function ink(i)
+    obj.load("figure","四角形",colors[i],16)
+end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+obj.draw()
+if t >= 1 then
+    ink(1)
+    obj.drawpoly(-a,-b,0, a,-b,0, a,b,0, -a,b,0)
+    return
+end
+local gap = obj.track2/100
+local function edge(i)
+    return ease((t-(3-i)*gap)/(1-2*gap))
+end
+local count = math.floor(obj.track0+0.5)
+local dir = obj.check0 and -1 or 1
+obj.setoption("antialias",1)
+-- 一つの扇を小さな面に分け、前後で反対側の縁を動かす。
+local span = 2*math.pi/count
+local radius = math.sqrt(a*a+b*b)*1.3
+local turn = math.rad(dir*obj.track1)*(before and t-1 or 1-t)
+if not before then dir = -dir end
+for i=3,1,-1 do
+    ink(i)
+    local v = edge(i)
+    if v > 0.00001 then
+        local parts = math.ceil(span*v/(math.pi/3))
+        local step = span*v/parts
+        for j=0,count-1 do
+            local angle = j*span-math.pi/2+turn
+            if dir < 0 then angle = angle-span*v end
+            for k=0,parts-1 do
+                local p = angle+k*step
+                local q = p+step+math.min(0.001,step*0.01)
+                local x,y = radius*math.cos(p),radius*math.sin(p)
+                local u,z = radius*math.cos(q),radius*math.sin(q)
+                obj.drawpoly(0,0,0, x,y,0, (x+u)*0.6,(y+z)*0.6,0, u,z,0)
+            end
+        end
+    end
+end
+
+@09 スプリット斜線
+--track0:本数,2,16,7,1
+--track1:傾き,-65,65,32,1
+--track2:色間隔%,0,25,13,1
+--track3:中央保持%,0,40,0,1
+--check0:方向反転,0
+--dialog:主色/col,col1=0xEF4C4B;中間色/col,col2=0x256DD1;先端色/col,col3=0xFFF1D8;
+local n = math.floor(obj.totalframe+0.5)
+if n < 4 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t = before and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+t = t/(1-obj.track3/100)
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local a,b = w/2+2,h/2+2
+local colors = {col1 or 0xEF4C4B,col2 or 0x256DD1,col3 or 0xFFF1D8}
+local function ink(i)
+    obj.load("figure","四角形",colors[i],16)
+end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+obj.draw()
+if t >= 1 then
+    ink(1)
+    obj.drawpoly(-a,-b,0, a,-b,0, a,b,0, -a,b,0)
+    return
+end
+local count = math.floor(obj.track0+0.5)
+local dir = obj.check0 and -1 or 1
+obj.setoption("antialias",1)
+-- 上半分と下半分で帯を逆方向に伸ばす。
+local skew = b*math.tan(math.rad(obj.track1))
+local span = a+math.abs(skew)+2
+local pitch = span*2/count
+local gap = obj.track2/100
+if not before then dir = -dir end
+for i=3,1,-1 do
+    ink(i)
+    for side=-1,1,2 do
+        for j=0,count-1 do
+            local d = j/(count-1)
+            if dir*side > 0 then d = 1-d end
+            local v = ease(((t-0.26*d)/0.74-(3-i)*gap)/(1-2*gap))
+            if v > 0.00001 then
+                local l = -span+j*pitch
+                local r = l+pitch
+                if dir*side > 0 then l = r-(pitch+2)*v
+                else r = l+(pitch+2)*v end
+                if side < 0 then
+                    obj.drawpoly(l-skew,-b,0, r-skew,-b,0, r,1,0, l,1,0)
+                else
+                    obj.drawpoly(l,-1,0, r,-1,0, r-skew,b,0, l-skew,b,0)
+                end
+            end
+        end
+    end
+end
+
+@10 スターズーム
+--track0:頂点数,4,10,5,1
+--track1:回転角,0,180,36,1
+--track2:色間隔%,0,26,11,1
+--track3:中央保持%,0,40,0,1
+--check0:回転反転,0
+--dialog:主色/col,col1=0x302482;中間色/col,col2=0xFFB827;先端色/col,col3=0xFFF2C8;
+local n = math.floor(obj.totalframe+0.5)
+if n < 4 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t = before and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+t = t/(1-obj.track3/100)
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local a,b = w/2+2,h/2+2
+local colors = {col1 or 0x302482,col2 or 0xFFB827,col3 or 0xFFF2C8}
+local function ink(i)
+    obj.load("figure","四角形",colors[i],16)
+end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+obj.draw()
+if t >= 1 then
+    ink(1)
+    obj.drawpoly(-a,-b,0, a,-b,0, a,b,0, -a,b,0)
+    return
+end
+local gap = obj.track2/100
+local function edge(i)
+    return ease((t-(3-i)*gap)/(1-2*gap))
+end
+local count = math.floor(obj.track0+0.5)
+local dir = obj.check0 and -1 or 1
+obj.setoption("antialias",1)
+-- 星を各頂点ごとに凸な四角形に分ける。
+local step = math.pi/count
+local angle = -math.pi/2+math.rad(dir*obj.track1)*(before and t-1 or 1-t)
+local radius = math.sqrt(a*a+b*b)*1.02
+for i=3,1,-1 do
+    ink(i)
+    local v = edge(i)
+    local inner = radius*v*v
+    local outer = inner*(1.80-0.30*v)
+    if inner > 0.01 then
+        for j=0,count-1 do
+            local p = angle+j*step*2
+            local d = step+math.min(0.025,math.max(0.008,2/inner))
+            obj.drawpoly(0,0,0, inner*math.cos(p-d),inner*math.sin(p-d),0,
+                         outer*math.cos(p),outer*math.sin(p),0,
+                         inner*math.cos(p+d),inner*math.sin(p+d),0)
+        end
+    end
+end
+
+@11 三色ウェーブ
+--track0:波の数,1,5,1,1
+--track1:波の高さ%,0,30,12,1
+--track2:色間隔%,0,25,11,1
+--track3:中央保持%,0,40,0,1
+--check0:上から,0
+--dialog:主色/col,col1=0x1956A9;中間色/col,col2=0x4C9DFF;先端色/col,col3=0xD0F6FF;
+local n = math.floor(obj.totalframe+0.5)
+if n < 4 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t = before and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+t = t/(1-obj.track3/100)
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local a,b = w/2+2,h/2+2
+local colors = {col1 or 0x1956A9,col2 or 0x4C9DFF,col3 or 0xD0F6FF}
+local function ink(i)
+    obj.load("figure","四角形",colors[i],16)
+end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+obj.draw()
+if t >= 1 then
+    ink(1)
+    obj.drawpoly(-a,-b,0, a,-b,0, a,b,0, -a,b,0)
+    return
+end
+local gap = obj.track2/100
+local function edge(i)
+    return ease((t-(3-i)*gap)/(1-2*gap))
+end
+local dir = obj.check0 and -1 or 1
+obj.setoption("antialias",1)
+-- 波頭を共有する隣接区間を少し重ね、横方向の継ぎ目を隠す。
+local parts = 48*math.floor(obj.track0+0.5)
+local pad = math.min(2,0.20*a/parts)
+local phase = (before and t or 2-t)*math.pi
+if not before then dir = -dir end
+for i=3,1,-1 do
+    ink(i)
+    local v = edge(i)
+    if v > 0 then
+        local amp = h*obj.track1/100*math.sin(math.pi*v)
+        local function wave(j)
+            local p = j*math.pi/24+phase+i*0.45
+            return dir*(b-2*b*v+amp*(0.78*math.sin(p)+0.22*math.sin(2*p+0.3)))
+        end
+        local y = wave(0)
+        for j=1,parts do
+            local l,r = 2*a*(j-1)/parts-a,2*a*j/parts-a
+            local z = wave(j)
+            local dy = pad*(z-y)/(r-l)
+            if dir > 0 then
+                obj.drawpoly(l-pad,y-dy,0, r+pad,z+dy,0, r+pad,b,0, l-pad,b,0)
+            else
+                obj.drawpoly(l-pad,-b,0, r+pad,-b,0, r+pad,z+dy,0, l-pad,y-dy,0)
+            end
+            y = z
+        end
+    end
+end
+
+@12 回転フレーム
+--track0:個数,1,7,3,1
+--track1:回転角,0,270,135,1
+--track2:色間隔%,0,27,14,1
+--track3:中央保持%,0,40,0,1
+--check0:回転反転,0
+--dialog:主色/col,col1=0x663FC0;中間色/col,col2=0xD8C5FF;先端色/col,col3=0xFFFBEE;
+local n = math.floor(obj.totalframe+0.5)
+if n < 4 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t = before and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+t = t/(1-obj.track3/100)
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local a,b = w/2+2,h/2+2
+local colors = {col1 or 0x663FC0,col2 or 0xD8C5FF,col3 or 0xFFFBEE}
+local function ink(i)
+    obj.load("figure","四角形",colors[i],16)
+end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+obj.draw()
+if t >= 1 then
+    ink(1)
+    obj.drawpoly(-a,-b,0, a,-b,0, a,b,0, -a,b,0)
+    return
+end
+local gap = obj.track2/100
+local function edge(i)
+    return ease((t-(3-i)*gap)/(1-2*gap))
+end
+local count = math.floor(obj.track0+0.5)
+local dir = obj.check0 and -1 or 1
+obj.setoption("antialias",1)
+-- 回転する細い枠を先行させ、遅れて内側を塗る。
+local pitch = w/count
+local radius = math.sqrt((pitch/2+2)^2+b*b)
+local angle = math.rad(dir*obj.track1)*(before and t-1 or 1-t)
+for i=3,1,-1 do
+    ink(i)
+    local v = edge(i)
+    local size = radius*v
+    if size > 0.01 then
+        for j=1,count do
+            local x = (j-0.5)*pitch-w/2
+            local p = (j%2==0 and -angle or angle)
+            local c,s = math.cos(p),math.sin(p)
+            local function box(l,u,r,d)
+                obj.drawpoly(x+l*c-u*s,l*s+u*c,0, x+r*c-u*s,r*s+u*c,0,
+                             x+r*c-d*s,r*s+d*c,0, x+l*c-d*s,l*s+d*c,0)
+            end
+            local z = size*(1-ease((v-0.14)/0.70))*0.92
+            if i == 1 or z < 1 then
+                box(-size,-size,size,size)
+            else
+                box(-size,-size,size,-z)
+                box(-size,z,size,size)
+                box(-size,-z-1,-z,z+1)
+                box(z,-z-1,size,z+1)
+            end
+        end
+    end
+end
