@@ -1,0 +1,135 @@
+@横スライド
+--track0:移動量%,0,45,32,1
+--track1:鋭さ,0.5,4,1,0.1
+--track2:方向ブラー,0,200,100,1
+--track3:発光,0,100,8,1
+--check0:方向反転,0
+-- 前後のカット境界を中央に置く。時間はフレーム単位に丸める。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+local e = (t*t*(3-2*t))^obj.track1
+if e <= 0 then return end
+local dir = before and 1 or -1
+if obj.check0 then dir = -dir end
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+-- 拡大して移動先の反対側にできる余白を覆う。
+local shift = w*obj.track0/100*e*dir
+obj.zoom = obj.zoom*(1+2*math.abs(shift)/w)
+obj.ox = obj.ox+shift
+local b = math.floor(obj.track2*e+0.5)
+if b > 0 then obj.effect("方向ブラー","範囲",b,"角度",90,"サイズ固定",1) end
+if obj.track3*e*e >= 0.1 then obj.effect("単色化","強さ",obj.track3*e*e,"輝度を保持する",0,"color","ffffff") end
+
+@縦スライド
+--track0:移動量%,0,45,32,1
+--track1:鋭さ,0.5,4,1,0.1
+--track2:方向ブラー,0,200,68,1
+--track3:発光,0,100,8,1
+--check0:方向反転,0
+-- 前後のカット境界を中央に置く。時間はフレーム単位に丸める。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+local e = (t*t*(3-2*t))^obj.track1
+if e <= 0 then return end
+local dir = before and 1 or -1
+if obj.check0 then dir = -dir end
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+-- 拡大して移動先の反対側にできる余白を覆う。
+local shift = h*obj.track0/100*e*dir
+obj.zoom = obj.zoom*(1+2*math.abs(shift)/h)
+obj.oy = obj.oy+shift
+local b = math.floor(obj.track2*e+0.5)
+if b > 0 then obj.effect("方向ブラー","範囲",b,"角度",0,"サイズ固定",1) end
+if obj.track3*e*e >= 0.1 then obj.effect("単色化","強さ",obj.track3*e*e,"輝度を保持する",0,"color","ffffff") end
+
+@横スライド等倍
+--track0:移動量%,0,90,55,1
+--track1:鋭さ,0.5,4,1.6,0.1
+--track2:方向ブラー,0,200,100,1
+--track3:発光,0,100,0,1
+--check0:方向反転,0
+-- 前後のカット境界を中央に置く。時間はフレーム単位に丸める。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+local e = (t*t*(3-2*t))^obj.track1
+if e <= 0 then return end
+local dir = before and 1 or -1
+if obj.check0 then dir = -dir end
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local b = math.floor(obj.track2*e+0.5)
+if b > 0 then obj.effect("方向ブラー","範囲",b,"角度",90,"サイズ固定",1) end
+if obj.track3*e*e >= 0.1 then obj.effect("単色化","強さ",obj.track3*e*e,"輝度を保持する",0,"color","ffffff") end
+
+-- 画素の境界で分割し、空いた部分だけを鏡写しで埋める。
+local size = w
+local d = math.floor(size*obj.track0/100*e+0.5)
+if d == 0 then return end
+local function strip(a,b,u,v)
+    if b <= a then return end
+    local x0,x1 = a-w/2,b-w/2
+    obj.drawpoly(x0,-h/2,0, x1,-h/2,0, x1,h/2,0, x0,h/2,0,
+                 u,0, v,0, v,h, u,h, 1)
+end
+if dir > 0 then
+    strip(0,d,d,0)
+    strip(d,size,0,size-d)
+else
+    strip(0,size-d,d,size)
+    strip(size-d,size,size,size-d)
+end
+
+@縦スライド等倍
+--track0:移動量%,0,90,55,1
+--track1:鋭さ,0.5,4,1.6,0.1
+--track2:方向ブラー,0,200,68,1
+--track3:発光,0,100,0,1
+--check0:方向反転,0
+-- 前後のカット境界を中央に置く。時間はフレーム単位に丸める。
+local n = math.floor(obj.totalframe + 0.5)
+if n < 4 then return end
+local k = math.max(0, math.min(n-1, math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local before = k < cut
+local t
+if before then t = k/(cut-1) else t = (n-1-k)/(n-1-cut) end
+local e = (t*t*(3-2*t))^obj.track1
+if e <= 0 then return end
+local dir = before and 1 or -1
+if obj.check0 then dir = -dir end
+local w,h = math.max(1,obj.w),math.max(1,obj.h)
+local b = math.floor(obj.track2*e+0.5)
+if b > 0 then obj.effect("方向ブラー","範囲",b,"角度",0,"サイズ固定",1) end
+if obj.track3*e*e >= 0.1 then obj.effect("単色化","強さ",obj.track3*e*e,"輝度を保持する",0,"color","ffffff") end
+
+-- 画素の境界で分割し、空いた部分だけを鏡写しで埋める。
+local size = h
+local d = math.floor(size*obj.track0/100*e+0.5)
+if d == 0 then return end
+local function strip(a,b,u,v)
+    if b <= a then return end
+    local y0,y1 = a-h/2,b-h/2
+    obj.drawpoly(-w/2,y0,0, w/2,y0,0, w/2,y1,0, -w/2,y1,0,
+                 0,u, w,u, w,v, 0,v, 1)
+end
+if dir > 0 then
+    strip(0,d,d,0)
+    strip(d,size,0,size-d)
+else
+    strip(0,size-d,d,size)
+    strip(size-d,size,size,size-d)
+end
