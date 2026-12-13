@@ -1,0 +1,51 @@
+@バディグラデ（桃）
+--track0:光沢位置,10,55,28
+--track1:光沢幅,2,32,16
+--track2:高さ,10,200,100
+--track3:中心Y,-1000,1000,0
+--check0:上下反転,0
+--dialog:上端,c1=0xF592F3;光沢,c2=0xFFCDEC;中間,c3=0xFDABEF;下部,c4=0xE382F1;下端,c5=0xB465A6;
+local colors = {c1,c2,c3,c4,c5}
+local peak = obj.track0 / 100
+local pos = {0,peak,peak + obj.track1 / 100,0,1}
+pos[4] = pos[3] + (1 - pos[3]) * 0.60
+local h = obj.h * obj.track2 / 100
+for i = 1,4 do
+  local a,b,c = pos[i],pos[i+1],colors[i+1]
+  if obj.check0 then
+    a,b,c = 1-pos[6-i],1-pos[5-i],colors[5-i]
+  end
+  local y = obj.track3 + h * ((a+b)/2 - 0.5)
+  local w = math.max(1,h*(b-a))
+  if i == 1 then
+    obj.effect("グラデーション","color",obj.check0 and c5 or c1,"color2",c,"中心Y",y,"幅",w,"type",0)
+  else
+    obj.effect("グラデーション","no_color",1,"color2",c,"中心Y",y,"幅",w,"type",0)
+  end
+end
+
+@バディグラデ（青）
+--track0:光沢位置,10,55,28
+--track1:光沢幅,2,32,16
+--track2:高さ,10,200,100
+--track3:中心Y,-1000,1000,0
+--check0:上下反転,0
+--dialog:上端,c1=0x5CBDF6;光沢,c2=0xCDEBFD;中間,c3=0x7FCFF0;下部,c4=0x4569F2;下端,c5=0x364ED0;
+local colors = {c1,c2,c3,c4,c5}
+local peak = obj.track0 / 100
+local pos = {0,peak,peak + obj.track1 / 100,0,1}
+pos[4] = pos[3] + (1 - pos[3]) * 0.60
+local h = obj.h * obj.track2 / 100
+for i = 1,4 do
+  local a,b,c = pos[i],pos[i+1],colors[i+1]
+  if obj.check0 then
+    a,b,c = 1-pos[6-i],1-pos[5-i],colors[5-i]
+  end
+  local y = obj.track3 + h * ((a+b)/2 - 0.5)
+  local w = math.max(1,h*(b-a))
+  if i == 1 then
+    obj.effect("グラデーション","color",obj.check0 and c5 or c1,"color2",c,"中心Y",y,"幅",w,"type",0)
+  else
+    obj.effect("グラデーション","no_color",1,"color2",c,"中心Y",y,"幅",w,"type",0)
+  end
+end
