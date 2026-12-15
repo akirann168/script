@@ -1,0 +1,550 @@
+@01 斜めドットグリッチ
+--track0:角度,-32,32,-13,1
+--track1:時間差%,0,60,36,1
+--track2:網点数,0,32,22,1
+--track3:乱れ%,0,100,65,1
+--check0:左右反転,0
+--dialog:地色/col,col1=0x10212C;帯と網点/col,col2=0x46C1C8;差し色/col,col3=0xF46C69;
+-- フレームバッファの中央をカットに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b = w/2,h/2
+local dir = obj.check0 and -1 or 1
+local e = t*t*(3-2*t)
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local main,accent,third = col1 or 0x10212C,col2 or 0x46C1C8,col3 or 0xF46C69
+local function box(l,u,r,d,p)
+    if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,u,0,r,u,0,r,d,0,l,d,0, 0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+local noise = obj.track3/100
+local lag = obj.track1/100
+local cols = math.floor(obj.track2+0.5)
+local slope = math.tan(math.rad(obj.track0))*dir
+local span = h+math.abs(slope)*w+6
+-- フレームを飛ばしても同じ場所で信号が崩れるよう、時刻と行番号から決める。
+local function wave(i)
+    return math.sin(i*97.13+k*37.38)
+end
+local burst = noise*(0.6*ease(1-math.abs(t-0.36)*5)+ease((t-0.59)/0.39))
+obj.setoption("antialias",0)
+if t < 1 then
+    obj.draw()
+    if burst > 0 then
+        for i=1,30 do
+            local y = h*(0.49+0.46*wave(i))
+            local z = math.min(h,y+h*(0.002+0.032*math.abs(wave(i+13))^5))
+            local dx = w*0.19*burst*wave(i+3)
+            local l,r = math.max(0,dx),math.min(w,w+dx)
+            obj.drawpoly(l-a,y-b,0,r-a,y-b,0,r-a,z-b,0,l-a,z-b,0,
+                l-dx,y,r-dx,y,r-dx,z,l-dx,z,burst)
+        end
+    end
+else
+    solid(main)
+    box(-a-2,-b-2,a+2,b+2,1)
+end
+-- 横方向の座標だけを送り、縦の端を垂直に保ったまま斜めに走らせる。
+local function bar(x,y,len,ht,p)
+    if len < 0.0001 or ht <= 0 or p <= 0 then return end
+    local l = (x-0.5)*w*dir
+    local r = l+len*w*dir
+    if r < l then l,r = r,l end
+    if l >= a or r <= -a then return end
+    local u,v = (y-0.5)*span+l*slope,(y-0.5)*span+r*slope
+    local d = ht*span
+    obj.drawpoly(l,u,0,r,v,0,r,v+d,0,l,u+d,0,0,0,16,0,16,16,0,16,p)
+end
+local function shift(delay)
+    local start = lag*delay
+    local q = ease((t-start)/(1-start))
+    return (pre and -1 or 1)*1.32*(1-q)
+end
+local delays = {0.67,0,0.94,0.34}
+if t < 1 then
+    solid(main)
+    for i=1,4 do
+        local y = (i-1)/4
+        local x = shift(delays[i])-0.025
+        bar(x,y,1.05,0.25+1.5/span,1)
+        local edge = pre and x+1.05 or x
+        for j=1,9 do
+            local m = wave(i*9+j)
+            bar(edge-0.06+0.115*m*burst,y+j*0.023,0.12,0.014*burst,1)
+        end
+    end
+end
+obj.setoption("antialias",1)
+-- 画面の上と下で網点に別々の時間差をつける。
+if cols > 0 then
+    obj.load("figure","円",accent,64)
+    local pitch = math.min(w*0.65/cols,span*0.035)
+    local size = pitch*0.31
+    for row=0,1 do
+        local x0 = (row == 0 and 0.29 or -0.04)+shift(0.34+0.20*row)
+        for j=0,3 do
+            for i=0,cols-1 do
+                local x = dir*((x0-0.5)*w+pitch*i)
+                local y = (row*0.49-0.328)*span+pitch*j+x*slope
+                if math.abs(x) < a+size and math.abs(y) < b+size then
+                    box(x-size,y-size,x+size,y+size,1)
+                end
+            end
+        end
+    end
+end
+local function stripe(x,y,len,ht,delay)
+    x = x+shift(delay)
+    bar(x,y,len,ht,1)
+    if burst > 0 then
+        for j=1,7 do
+            local m = wave(11*j+13*delay)
+            bar(x+burst*m*0.14,y-0.012+j*ht/7,len,0.012*burst,0.67*burst)
+        end
+    end
+end
+solid(third)
+stripe(-0.12,0.62,0.53,0.054,0.62)
+stripe(0.22,0.32,0.53,0.073,0.19)
+stripe(0.70,0.68,0.48,0.062,0.72)
+stripe(0.12,0.82,0.37,0.048,0.28)
+solid(accent)
+stripe(0.095,0.38,0.71,0.15,0.37)
+stripe(0.57,0.76,0.49,0.105,0.5)
+bar(0.22+shift(0.26),0.49,0.023,0.16,1)
+solid(0xFFFFFF)
+stripe(0.57,0.59,0.35,0.019,0.14)
+stripe(0.04,0.24,0.23,0.018,0.59)
+for i=0,16 do
+    bar(0.12+shift(0.49)+0.011*i,0.638,0.004,0.016,1)
+end
+if noise > 0 then
+    -- 短い走査線は縦に散らし、カット境界だけ横に引き伸ばす。
+    for i=1,44 do
+        local x = 0.47+0.51*wave(5*i+7)
+        local y = (i*0.389)%1
+        bar(x,y,0.006+0.115*burst*wave(i)^4,0.002+0.009*wave(i+1)^6,math.min(1,burst+0.18*e))
+    end
+end
+
+@02 縦ミラーブラー
+--track0:移動量%,0,95,64,1
+--track1:ブラー,0,200,148,1
+--track2:縦伸び%,0,90,26,1
+--track3:反動%,0,25,7,1
+--check0:下向き,0
+-- フレームバッファの中央をカットに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b = w/2,h/2
+local dir = obj.check0 and -1 or 1
+-- 境界に向かって加速し、次の映像は少し行き過ぎて止まる。
+local p = t^2.65
+local bounce = pre and 0 or obj.track3/100*math.sin(math.pi*t)^2
+local dy = dir*h*(pre and -p or p-bounce)*obj.track0/100
+local stretch = 1+obj.track2/100*p
+local blur = math.min(200,math.floor(obj.track1*t^2*h/1080+0.5))
+if blur > 0 then
+    obj.effect("方向ブラー","範囲",blur,"角度",0,"サイズ固定",1)
+end
+-- 出力の各行を元画像の高さに戻し、上下にはみ出す部分を折り返す。
+local function sample(y)
+    local v = b+(y-b-dy)/stretch
+    if v < 0 then return -v end
+    if v > h then return 2*h-v end
+    return v
+end
+local function strip(y,z)
+    if z <= y then return end
+    local u,v = sample(y),sample(z)
+    obj.drawpoly(-a,y-b,0,a,y-b,0,a,z-b,0,-a,z-b,0,
+        0,u,w,u,w,v,0,v,1)
+end
+local seam = b+dy+(dy > 0 and -b or b)*stretch
+seam = math.max(0,math.min(h,math.floor(seam+0.5)))
+obj.setoption("antialias",0)
+strip(0,seam)
+strip(seam,h)
+
+@03 金色ライトリーク
+--track0:光源X%,0,100,84,1
+--track1:光源Y%,0,100,94,1
+--track2:広がり%,20,160,93,1
+--track3:白さ%,0,100,100,1
+--check0:左右反転,0
+--dialog:外光/col,col1=0xFF8C43;内光/col,col2=0xFFEE55;白光/col,col3=0xFFFEF9;
+-- フレームバッファの中央をカットに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b = w/2,h/2
+local progress = k/(n-1)
+local main,accent,third = col1 or 0xFF8C43,col2 or 0xFFEE55,col3 or 0xFFFEF9
+local function box(l,u,r,d,p)
+    if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,u,0,r,u,0,r,d,0,l,d,0, 0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+obj.draw()
+-- 素早く発光し、カット後は長めに白さを残す。
+local p = pre and t^2.6 or t^1.35
+local x = (obj.track0/100-0.5)*w-w*0.24*progress
+local y = (obj.track1/100-0.5)*h
+if obj.check0 then x = -x end
+local r = math.sqrt(w*w+h*h)*obj.track2/100*(0.16+0.68*p)
+local function halo(c,cx,cy,radius,level)
+    obj.load("figure","円",c,256)
+    for i=30,1,-1 do
+        local q = i/30
+        local u = radius*q
+        local v = u*0.8
+        box(cx-u,cy-v,cx+u,cy+v,level*(0.11+0.12*(1-q)))
+    end
+end
+halo(main,x,y,r,p)
+halo(accent,x,y,r*0.76,p)
+halo(main,-x*1.6,-y*0.65,r*0.81,0.25*p)
+solid(third)
+local white = pre and t^6 or 1-(1-t)^2
+if not pre then white = white*t end
+box(-a-1,-b-1,a+1,b+1,obj.track3/100*white)
+
+@04 ピクセルハート
+--track0:山の数,4,18,12,1
+--track1:ハート%,0,80,46,1
+--track2:模様数,0,10,7,1
+--track3:流れ%,0,80,28,1
+--check0:流れ反転,0
+--dialog:地色/col,col1=0xFFF0F5;ハート/col,col2=0xFF8FBA;月と星/col,col3=0xFFCB42;
+-- フレームバッファの中央をカットに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b = w/2,h/2
+local dir = obj.check0 and -1 or 1
+local e = t*t*(3-2*t)
+local progress = k/(n-1)
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local main,accent,third = col1 or 0xFFF0F5,col2 or 0xFF8FBA,col3 or 0xFFCB42
+local function box(l,u,r,d,p)
+    if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,u,0,r,u,0,r,d,0,l,d,0, 0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+obj.draw()
+obj.setoption("antialias",0)
+local peaks = math.floor(obj.track0+0.5)
+local count = math.floor(obj.track2+0.5)
+local step = w/(peaks*6)
+local unit = math.min(step,h/40)
+local reach = ease(t/0.94)
+local depth = b*reach
+local levels = {0,1,2,2,1,0}
+-- 上下のレースを三段の階段状にかみ合わせる。
+if t >= 1 then
+    solid(main)
+    box(-a-1,-b-1,a+1,b+1,1)
+else
+    local function lace(c,extra,p)
+        solid(c)
+        for i=0,peaks*6-1 do
+            local x = -a+step*i
+            local edge = depth+unit*(levels[1+i%6]+extra)*e
+            box(x,-b,x+step+0.5,-b+edge,p)
+            box(x,b-edge,x+step+0.5,b,p)
+        end
+    end
+    lace(accent,3.8,1)
+    lace(0xFFCEE3,2.0,1)
+    lace(main,0,1)
+end
+local function icon(rows,x,y,u)
+    if u < 0.1 then return end
+    local top = math.floor(y-#rows*u/2)
+    local left = math.floor(x-#rows[1]*u/2)
+    for j,row in ipairs(rows) do
+        local first = 1
+        while first <= #row do
+            local l,r = string.find(row,"#+",first)
+            if not l then break end
+            box(left+(l-1)*u,top+(j-1)*u,left+r*u+0.28,top+j*u+0.28,1)
+            first = r+1
+        end
+    end
+end
+local star = {"...#...","..###..",".#####.","#######",".#####.","..###..","...#..."}
+local moon = {"..###..",".##....","##.....","##.....","###...#",".#####.","..###.."}
+local heart = {".###...###.","#####.#####","###########","###########",
+    "###########",".#########.","..#######..","...#####...","....###....",".....#....."}
+if count > 0 then
+    local dx = w/count
+    local y = b-math.min(depth*0.60,h*0.14)
+    local u = math.min(dx/14,h/80)*e
+    local offset = dir*w*(progress-0.5)*obj.track3/100
+    solid(third)
+    for j=-1,1,2 do
+        local m = math.floor(-j*offset/dx)
+        for i=m-1,m+count do
+            local x = -a+(i+0.5)*dx+j*offset
+            icon(i%2 == 0 and moon or star,x,y*j,u)
+        end
+    end
+end
+local U = math.min(w,h)*obj.track1/1000*ease((t-0.40)/0.54)
+if U > 0.1 then
+    solid(0xFFFFFF)
+    icon(heart,0,0,U*1.09)
+    solid(accent)
+    icon(heart,0,0,U)
+    solid(0xFFCEE3)
+    box(-3.5*U,-4*U,-1.5*U,-3*U,1)
+    box(-4.5*U,-3*U,-3.5*U,-2*U,1)
+end
+
+@05 ネオンスキャン
+--track0:枠幅,2,24,7,1
+--track1:走査線,0,90,46,1
+--track2:発光%,0,100,76,1
+--track3:霞模様%,0,100,71,1
+--check0:下から,0
+--dialog:地色/col,col1=0x0C1D34;発光色/col,col2=0x27E9E0;霞色/col,col3=0xFFEC95;
+-- フレームバッファの中央をカットに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b = w/2,h/2
+local dir = obj.check0 and -1 or 1
+local e = t*t*(3-2*t)
+local progress = k/(n-1)
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local main,accent,third = col1 or 0x0C1D34,col2 or 0x27E9E0,col3 or 0xFFEC95
+local function box(l,u,r,d,p)
+    if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,u,0,r,u,0,r,d,0,l,d,0, 0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+local u = math.min(w,h)
+local pen = math.max(0.45,u*obj.track0/1080)
+local glow = e*obj.track2/100
+local x = a*(1-0.17*e)
+local y = b*(1-t^3.8)
+local cy = dir*y*(progress*2-1)
+if not obj.copybuffer("tmp","obj") then return end
+solid(main)
+box(-a-1,-b-1,a+1,b+1,1)
+if y > 0.5 and obj.copybuffer("obj","tmp") then
+    box(-x,-y,x,y,1)
+end
+solid(main)
+box(-x,-y,x,y,0.47*e)
+-- 扁平になった時は走査線を間引き、同じ場所に何度も描かない。
+local lines = math.min(math.floor(y/2),math.floor(obj.track1+0.5))
+solid(accent)
+for i=1,lines do
+    local v = y*((i-0.5)*2/lines-1)
+    box(-x,v,x,v+pen*0.29,0.29*e)
+end
+local function frame(d,p)
+    box(-x-d,-y-d,x+d,-y+d,p)
+    box(-x-d,y-d,x+d,y+d,p)
+    box(-x-d,-y+d,-x+d,y-d,p)
+    box(x-d,-y+d,x+d,y-d,p)
+end
+for i=8,1,-1 do
+    frame(pen*i*0.62,glow*0.058)
+    box(-x,cy-i*pen,x,cy+i*pen,glow*0.065)
+end
+frame(pen*0.18,e)
+for i=-1,1,2 do for j=-1,1,2 do
+    local l = i*x
+    local v = j*y
+    local p = l-i*math.min(u*0.13,x)
+    local q = v-j*math.min(u*0.13,y)
+    box(math.min(l,p)-pen/2,v-pen/2,math.max(l,p)+pen/2,v+pen/2,e)
+    box(l-pen/2,math.min(v,q),l+pen/2,math.max(v,q),e)
+end end
+solid(0xFFFFFF)
+box(-x,cy-pen*0.24,x,cy+pen*0.24,glow)
+-- 霞の細い折り返しと発光する横線を上下に添える。
+local fade = ease((e-0.35)/0.65)*obj.track3/100
+if fade > 0 then
+    solid(third)
+    for j=-1,1,2 do
+        local l = -a+(a*0.38*progress)
+        local r = l+0.44*w
+        local v = -b+0.042*h
+        for i=0,3 do
+            local L,R = l+w*0.07*math.sin(i*2),r-w*0.045*i
+            local z = v+i*h*0.052
+            for m=1,5 do
+                local q = m*0.0016*u
+                local alpha = fade*(m == 1 and 1 or 0.095)
+                box(math.min(j*L,j*R),j*z-q,math.max(j*L,j*R),j*z+q,alpha)
+            end
+            if i < 3 then
+                local s = j*(i%2 == 0 and R or L)
+                local X = j*(i%2 == 0 and r-w*0.045*(i+1) or l+w*0.07*math.sin((i+1)*2))
+                local z0,z1 = j*z,j*(z+h*0.052)
+                local d = u*0.0016
+                local mid = (z0+z1)/2
+                box(s-d,math.min(z0,mid)-d,s+d,math.max(z0,mid)+d,fade)
+                box(math.min(s,X)-d,mid-d,math.max(s,X)+d,mid+d,fade)
+                box(X-d,math.min(z1,mid)-d,X+d,math.max(z1,mid)+d,fade)
+            end
+        end
+    end
+end
+
+@06 ミラーボール
+--track0:直径%,20,120,84,1
+--track1:段数,6,20,14,1
+--track2:回転角,0,360,152,1
+--track3:照明%,0,100,87,1
+--check0:逆回転,0
+--dialog:タイル/col,col1=0x67E1FF;左の光/col,col2=0x2FEBC4;右の光/col,col3=0xFF5ACC;
+-- フレームバッファの中央をカットに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b = w/2,h/2
+local dir = obj.check0 and -1 or 1
+local e = t*t*(3-2*t)
+local progress = k/(n-1)
+local main,accent,third = col1 or 0x67E1FF,col2 or 0x2FEBC4,col3 or 0xFF5ACC
+local function box(l,u,r,d,p)
+    if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,u,0,r,u,0,r,d,0,l,d,0, 0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+obj.draw()
+local u = math.min(w,h)
+local r = u*obj.track0/200*e
+local light = obj.track3/100*e
+local angle = dir*math.rad(obj.track2)*progress
+local pi = math.pi
+solid(0x0B1941)
+box(-a-1,-b-1,a+1,b+1,e)
+-- ステージの床から、発散する光束を交差させる。
+local function beam(x,dx,c)
+    solid(c)
+    for i=1,10 do
+        local p = i*u/55
+        local d = p*0.09
+        obj.drawpoly(x+dx-p,-b,0,x+dx+p,-b,0,x+d,b,0,x-d,b,0,
+            0,0,16,0,16,16,0,16,light*0.105)
+    end
+end
+if light > 0 then
+    for i=-1,1,2 do
+        beam(i*w*0.32,u*(0.30*i+0.48*math.sin(angle+i)),i < 0 and accent or third)
+        beam(i*w*0.145,u*(-0.43*i+0.52*math.cos(angle*1.5)),i < 0 and third or accent)
+    end
+end
+if r < 1 then return end
+obj.setoption("antialias",1)
+obj.load("figure","円",main,256)
+for i=1,14 do
+    local d = r*(1+i*0.032)
+    box(-d,-d,d,d,light*0.07)
+end
+obj.load("figure","円",0x135C90,512)
+box(-r,-r,r,r,e)
+-- 緯度ごとにタイル幅を変え、手前の半球だけを描く。
+local rows = math.floor(obj.track1+0.5)
+local step = pi/rows
+local phase = angle%step
+for pass=1,2 do
+    solid(pass == 1 and main or 0xFFFFFF)
+    for j=0,rows-1 do
+        local lat = j*step-pi/2
+        local y,Y = lat+step*0.033,lat+step*0.967
+        local top,bot = r*math.sin(y),r*math.sin(Y)
+        local A,B = r*math.cos(y),r*math.cos(Y)
+        for i=-1,rows-1 do
+            local lon = i*step-pi/2+phase
+            local l = math.max(-pi/2,lon+step*0.033)
+            local d = math.min(pi/2,lon+step*0.967)
+            if d-l > 0.001 then
+                local L,R = math.sin(l),math.sin(d)
+                local m = (l+d)/2
+                local v = lat+step/2
+                local bright = (0.5+0.5*math.sin(9*(m-angle)+j*35.15))^2
+                local shine = math.max(0,math.cos(m+0.32)*math.cos(v+0.28))^12
+                local alpha = pass == 1 and 0.49+0.4*math.cos(v) or
+                    math.min(1,0.13+0.44*bright+0.7*shine+0.25*math.cos(m*4+v))
+                if alpha > 0 then
+                    obj.drawpoly(A*L,top,0,A*R,top,0,B*R,bot,0,B*L,bot,0,
+                        0,0,16,0,16,16,0,16,alpha*e)
+                end
+            end
+        end
+    end
+end
+-- 鏡の面を横切る十字の反射光。
+for i=1,8 do
+    local x = r*0.77*math.sin(angle+i*4.79)
+    local y = r*0.58*math.cos(i*8.15)
+    local d = r*(0.045+0.15*math.cos(angle*2+i)^8)
+    local s = d*0.078
+    if d > 0.01 then
+        box(x-s,y-d,x+s,y+d,light)
+        box(x-d,y-s,x+d,y+s,light)
+    end
+end
