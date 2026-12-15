@@ -1,0 +1,750 @@
+@01 紙葉めくり
+--track0:枚数,2,8,5,1
+--track1:しなり%,0,100,80,1
+--track2:影の濃さ%,0,100,78,1
+--track3:金線%,0,100,72,1
+--check0:逆めくり,0
+--dialog:紙色/col,col1=0xFFF7DE;折り影/col,col2=0x312A31;金線/col,col3=0xC59346;
+-- フレームバッファの中央をカットに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b = w/2,h/2
+local dir = obj.check0 and -1 or 1
+local e = t*t*(3-2*t)
+local main,accent,third = col1 or 0xFFF7DE,col2 or 0x312A31,col3 or 0xC59346
+local function box(l,u,r,d,p)
+    if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,u,0,r,u,0,r,d,0,l,d,0, 0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+-- 紙束を一方向に送り、下端ほど強くたわませる。
+local count = math.floor(obj.track0+0.5)
+local curl = obj.track1/100
+local shade = obj.track2/100
+local trim = obj.track3/100
+local q = pre and t/2 or 1-t/2
+local center = 1.45-2.90*q
+local rows = 16
+local function edge(j,v)
+    local m = j/count-0.5
+    local bend = 0.096*math.sin(math.pi*v)-0.29*v^6+0.02*math.sin(5*v+3*q)
+    return w*(center+1.4*m+curl*e*(bend*(1-1.14*m)+0.055*math.sin(4*m+q*4)))
+end
+if t >= 1 then
+    solid(main)
+    box(-a-1,-b-1,a+1,b+1,1)
+else
+    obj.draw()
+end
+obj.setoption("antialias",0)
+-- 一枚の左右の辺の間を分割し、折り目の濃淡をつける。
+local function band(l,r,L,R,y,Y,s,z,p)
+    if p <= 0 then return end
+    local x,u = l+s*(r-l),l+z*(r-l)
+    local X,U = L+s*(R-L),L+z*(R-L)
+    if math.max(u,U) < -a or math.min(x,X) > a then return end
+    if dir < 0 then x,u,X,U = -u,-x,-U,-X end
+    obj.drawpoly(x,y,0,u,y,0,U,Y,0,X,Y,0, 0,0,16,0,16,16,0,16,p)
+end
+for pass=1,3 do
+    solid(pass == 1 and main or (pass == 2 and accent or third))
+    for row=1,rows do
+        local v,V = (row-1)/rows,row/rows
+        local y,Y = (h+2)*v-b-1,(h+2)*V-b-1
+        local l,L = edge(0,v),edge(0,V)
+        for j=1,count do
+            local r,R = edge(j,v),edge(j,V)
+            if math.max(r,R) >= -a and math.min(l,L) <= a then
+                if pass == 1 then
+                    band(l,r,L,R,y,Y,-0.001,1.001,1)
+                elseif pass == 2 then
+                    for i=1,8 do
+                        band(l,r,L,R,y,Y,1-0.008*i*i,1,shade*(0.36-i*0.033))
+                    end
+                    band(l,r,L,R,y,Y,0,0.016,shade*0.48)
+                    band(l,r,L,R,y,Y,0.012,0.092,shade*0.11)
+                elseif trim > 0 then
+                    band(l,r,L,R,y,Y,0.074,0.089,trim)
+                    band(l,r,L,R,y,Y,0.106,0.112,trim)
+                end
+            end
+            l,L = r,R
+        end
+    end
+end
+
+@02 墨の紋章
+--track0:拡大%,0,250,135,1
+--track1:回転角,0,180,42,1
+--track2:線幅,1,10,4,1
+--track3:紙の濃さ%,0,100,100,1
+--check0:逆回転,0
+--dialog:紙色/col,col1=0xF6E8C7;墨色/col,col2=0x312A27;箔色/col,col3=0xB78037;
+-- フレームバッファの中央をカットに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b = w/2,h/2
+local dir = obj.check0 and -1 or 1
+local progress = k/(n-1)
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local main,accent,third = col1 or 0xF6E8C7,col2 or 0x312A27,col3 or 0xB78037
+local function box(l,u,r,d,p)
+    if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,u,0,r,u,0,r,d,0,l,d,0, 0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy = X-x,Y-y
+    local d = math.sqrt(dx*dx+dy*dy)
+    if d < 0.01 or s <= 0 or p <= 0 then return end
+    local u,v = dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+u,y+v,0,X+u,Y+v,0,X-u,Y-v,0,x-u,y-v,0,
+        0,0,16,0,16,16,0,16,p)
+end
+local function arc(x,y,rx,ry,start,span,s,p,count)
+    if rx < 0.1 or ry < 0.1 or p <= 0 then return end
+    local X,Y = x+rx*math.cos(start),y+ry*math.sin(start)
+    for j=1,count do
+        local angle = start+span*j/count
+        local U,V = x+rx*math.cos(angle),y+ry*math.sin(angle)
+        line(X,Y,U,V,s,p)
+        X,Y = U,V
+    end
+end
+local function oval(x,y,rx,ry,p)
+    box(x-rx,y-ry,x+rx,y+ry,p)
+end
+local function spark(x,y,r,p)
+    line(x-r,y,x+r,y,r*0.11,p)
+    line(x,y-r*1.5,x,y+r*1.5,r*0.12,p)
+    line(x-r*0.35,y,x+r*0.35,y,r*0.29,p)
+end
+obj.draw()
+obj.setoption("antialias",1)
+local u = math.min(w,h)
+local pi = math.pi
+local q = ease(progress)
+local r = u*0.245*(1+q*obj.track0/100)
+local s = math.max(0.48,u*obj.track2/1080)*(0.85+0.42*q)
+local angle = dir*math.rad(obj.track1)*(q-0.5)
+local opacity = ease(t/0.66)
+solid(main)
+box(-a-1,-b-1,a+1,b+1,ease(t^1.8)*obj.track3/100)
+-- 手前に寄っていく星図。内輪と外輪は逆方向に回す。
+local function circle(size,pen,p)
+    arc(0,0,size*r,size*r,0,2*pi,s*pen,p*opacity,84)
+end
+local function ray(z,l,d,pen,p)
+    local x,y = r*math.cos(z),r*math.sin(z)
+    line(l*x,l*y,d*x,d*y,s*pen,p*opacity)
+end
+local function star(count,l,d,phase,pen)
+    local X,Y = r*d*math.cos(phase),r*d*math.sin(phase)
+    for i=1,2*count do
+        local z = phase+i*pi/count
+        local R = r*(i%2 == 0 and d or l)
+        local x,y = R*math.cos(z),R*math.sin(z)
+        line(X,Y,x,y,s*pen,opacity)
+        X,Y = x,y
+    end
+end
+solid(accent)
+circle(0.24,1.25,1)
+circle(0.64,0.78,1)
+circle(0.71,1.65,1)
+circle(0.94,0.65,1)
+circle(1.00,1.26,1)
+star(8,0.31,0.635,angle,1.14)
+star(4,0.113,0.218,-angle,0.91)
+for j=0,71 do
+    local z = j*pi/36-angle
+    ray(z,0.742,j%3 == 0 and 0.913 or 0.809,j%3 == 0 and 1.1 or 0.57,0.98)
+end
+-- 外周に八つの小さな天体と軌道を添える。
+for i=0,7 do
+    local z = i*pi/4+angle
+    local x,y = 1.14*r*math.cos(z),1.14*r*math.sin(z)
+    arc(x,y,r*0.14,r*0.14,z+pi,pi*2,s,opacity,26)
+    ray(z,1.28,1.39,0.9,1)
+    for j=-1,1,2 do
+        local p = z+j*0.22
+        local X,Y = 1.12*r*math.cos(p),1.12*r*math.sin(p)
+        arc(X,Y,r*0.079,r*0.079,p+pi,j*1.5*pi,s*0.62,opacity,15)
+    end
+end
+solid(third)
+circle(0.68,1.5,1)
+for i=0,7 do
+    local z = i*pi/4+angle
+    local x,y = r*1.14*math.cos(z),r*1.14*math.sin(z)
+    spark(x,y,r*0.066,opacity)
+    ray(z+pi/8,0.39,0.573,0.83,1)
+end
+obj.load("figure","円",third,64)
+oval(0,0,r*0.048,r*0.048,opacity)
+for j=0,23 do
+    local z = (j+0.5)*pi/12-angle
+    oval(0.874*r*math.cos(z),0.874*r*math.sin(z),s,s,opacity)
+end
+
+@03 インクの雫
+--track0:雫の径%,8,42,25,1
+--track1:中心X%,20,80,50,1
+--track2:波紋数,1,6,4,1
+--track3:跳ね%,0,100,74,1
+--check0:上下反転,0
+--dialog:紙色/col,col1=0xFFFEF4;インク/col,col2=0x151824;反射光/col,col3=0x858DAA;
+-- フレームバッファの中央をカットに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b = w/2,h/2
+local dir = obj.check0 and -1 or 1
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local main,accent,third = col1 or 0xFFFEF4,col2 or 0x151824,col3 or 0x858DAA
+local function box(l,u,r,d,p)
+    if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,u,0,r,u,0,r,d,0,l,d,0, 0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy = X-x,Y-y
+    local d = math.sqrt(dx*dx+dy*dy)
+    if d < 0.01 or s <= 0 or p <= 0 then return end
+    local u,v = dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+u,y+v,0,X+u,Y+v,0,X-u,Y-v,0,x-u,y-v,0,
+        0,0,16,0,16,16,0,16,p)
+end
+local function arc(x,y,rx,ry,start,span,s,p,count)
+    if rx < 0.1 or ry < 0.1 or p <= 0 then return end
+    local X,Y = x+rx*math.cos(start),y+ry*math.sin(start)
+    for j=1,count do
+        local angle = start+span*j/count
+        local U,V = x+rx*math.cos(angle),y+ry*math.sin(angle)
+        line(X,Y,U,V,s,p)
+        X,Y = U,V
+    end
+end
+local function oval(x,y,rx,ry,p)
+    box(x-rx,y-ry,x+rx,y+ry,p)
+end
+obj.draw()
+local u = math.min(w,h)
+local pi = math.pi
+local x = w*(obj.track1/100-0.5)
+local y = h*0.16
+local r = u*obj.track0/200
+local q = pre and 0 or 1-t
+local cover = pre and ease(t/0.83) or ease(t/0.58)
+solid(main)
+box(-a-1,-b-1,a+1,b+1,cover)
+local pool = pre and ease((t-0.50)/0.41) or ease(t/0.77)
+if pool > 0 then
+    obj.load("figure","円",accent,256)
+    oval(x,dir*(y+h*(0.17+0.48*(1-pool))),w*1.16,h*0.431,pool)
+end
+-- 着水後に波紋を外へ送り、斜めから光の当たる弧だけを描く。
+if not pre or t == 1 then
+    local num = math.floor(obj.track2+0.5)
+    solid(third)
+    for i=1,num do
+        local f = (q*1.08+0.06-(i-1)*0.078)
+        if f > 0 and f < 0.76 then
+            local radius = u*1.04*math.sqrt(f)
+            local p = (1-ease(f/0.76))*pool*ease(f/0.095)
+            for j=0,1 do
+                local z = j*pi+0.26+0.18*math.sin(i*5)
+                arc(x,dir*y,radius,radius*0.253,dir*z,dir*1.72,
+                    u*0.011*p,p*0.86,22)
+                arc(x,dir*y,radius*0.96,radius*0.245,dir*(z+0.4),
+                    dir*0.97,u*0.002,p*0.75,14)
+            end
+        end
+    end
+end
+-- 雫の先端から腹までを曲線でつなぎ、着水後は細い水柱を引く。
+local function bulb(X,Y,R,S,p)
+    if R < 0.05 or S < 0.05 or p <= 0 then return end
+    local function profile(f)
+        local width = pre and (0.40+0.99*f) or (1.08-0.16*f)
+        return R*width*math.sqrt(f*(1-f))*2
+    end
+    solid(accent)
+    for i=1,32 do
+        local f,g = (i-1)/32,i/32
+        local l,L = math.max(0.05,profile(f)),math.max(0.05,profile(g))
+        local v,V = dir*(Y+(f-0.5)*2*S),dir*(Y+(g-0.5)*2*S)
+        if v > V then v,V,l,L = V,v,L,l end
+        obj.drawpoly(X-l,v,0,X+l,v,0,X+L,V,0,X-L,V,0,0,0,16,0,16,16,0,16,p)
+    end
+    obj.load("figure","円",third,64)
+    oval(X-R*0.49,dir*(Y+S*0.06),R*0.226,S*0.3,p*0.74)
+    oval(X-R*0.32,dir*(Y-S*0.34),R*0.082,S*0.078,p)
+    oval(X+R*0.58,dir*(Y+S*0.41),R*0.107,S*0.17,p*0.54)
+end
+if pre then
+    local v = t*t
+    local S = r*(1.40-0.63*t^7)
+    local Y = y-(h*0.83+2*r)*(1-v)
+    bulb(x,Y,r,S,ease(t/0.51))
+else
+    local f = math.min(1,q/0.61)
+    local jump = math.sin(pi*f)
+    local height = obj.track3/100*u*0.64*jump
+    local R = r*(1-ease(f))*0.85
+    local Y = y-height
+    if height > 0.1 then
+        obj.load("figure","円",third,96)
+        oval(x,dir*y,1.43*R,0.32*R,0.48*pool)
+        obj.load("figure","円",accent,96)
+        oval(x,dir*y,1.33*R,0.29*R,pool)
+        solid(accent)
+        local neck = y-height*(1-ease((f-0.38)/0.49))
+        for i=1,20 do
+            local F = i/20
+            local m = R*(0.31+0.90*F^5)
+            local v,V = dir*(neck+(y-neck)*(i-1)/20),dir*(neck+(y-neck)*F)
+            box(x-m,math.min(v,V)-0.3,x+m,math.max(v,V)+0.3,pool)
+        end
+        solid(third)
+        for i=1,18 do
+            local function gleam(j)
+                local z = j/18
+                return x-R*(0.196+0.87*z^5),dir*(neck+z*(y-neck))
+            end
+            local X,V = gleam(i-1)
+            local U,W = gleam(i)
+            line(X,V,U,W,R*0.075,pool*0.77)
+        end
+    end
+    bulb(x,Y,R,R*0.98,pool)
+    obj.load("figure","円",accent,64)
+    for i=1,16 do
+        local z = i*2.40
+        local d = r*(0.025+0.061*math.sin(i*8)^2)*jump*obj.track3/100
+        local X = x+u*(0.12+0.45*f)*math.sin(z)
+        local V = y-height*(0.56+0.51*math.cos(z)^2)
+        oval(X,dir*V,d,d*1.21,pool*jump)
+    end
+end
+
+@04 金縁の白光
+--track0:白さ%,0,100,100,1
+--track1:余白%,1,16,4,1
+--track2:線数,1,5,3,1
+--track3:きらめき%,0,100,88,1
+--check0:光を逆送,0
+--dialog:白光/col,col1=0xFFFDF3;金縁/col,col2=0xD8AC64;輝き/col,col3=0xFFF9CB;
+-- フレームバッファの中央をカットに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b = w/2,h/2
+local dir = obj.check0 and -1 or 1
+local progress = k/(n-1)
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local main,accent,third = col1 or 0xFFFDF3,col2 or 0xD8AC64,col3 or 0xFFF9CB
+local function box(l,u,r,d,p)
+    if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,u,0,r,u,0,r,d,0,l,d,0, 0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy = X-x,Y-y
+    local d = math.sqrt(dx*dx+dy*dy)
+    if d < 0.01 or s <= 0 or p <= 0 then return end
+    local u,v = dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+u,y+v,0,X+u,Y+v,0,X-u,Y-v,0,x-u,y-v,0,
+        0,0,16,0,16,16,0,16,p)
+end
+local function oval(x,y,rx,ry,p)
+    box(x-rx,y-ry,x+rx,y+ry,p)
+end
+local function spark(x,y,r,p)
+    line(x-r,y,x+r,y,r*0.11,p)
+    line(x,y-r*1.5,x,y+r*1.5,r*0.12,p)
+    line(x-r*0.35,y,x+r*0.35,y,r*0.29,p)
+end
+obj.draw()
+local u = math.min(w,h)
+local flash = obj.track0/100*(pre and t^3.8 or 1-(1-t)^1.7)
+local p = ease(t/0.48)
+local shine = obj.track3/100*p
+local pen = math.max(0.65,u/354)
+local margin = u*obj.track1/100
+local count = math.floor(obj.track2+0.5)
+local x,y = a-margin,b-margin
+local cutout = u*0.062
+solid(main)
+box(-a-1,-b-1,a+1,b+1,flash)
+-- 八角の細い額を重ね、縁取りの間を光が走る。
+local function rim(i,s,alpha)
+    local d = (i-1)*u*0.0093
+    local X,Y = x-d,y-d
+    local c = cutout-d*0.49
+    for j=-1,1,2 do
+        line(-X+c,j*Y,X-c,j*Y,s,alpha)
+        line(j*X,-Y+c,j*X,Y-c,s,alpha)
+        for m=-1,1,2 do
+            line(j*(X-c),m*Y,j*X,m*(Y-c),s,alpha)
+        end
+    end
+end
+solid(0x56331F)
+for i=1,count do rim(i,pen*2.3,p*0.35) end
+solid(accent)
+for i=1,count do rim(i,pen*(i == 1 and 1.36 or 0.8),p) end
+local function diamond(X,Y,r,s)
+    for i=-1,1,2 do
+        for j=-1,1,2 do
+            line(X+r*i,Y,X,Y+r*j,s,p)
+        end
+    end
+end
+for i=-1,1,2 do
+    diamond(i*(x-0.018*u),0,u*0.035,pen)
+    diamond(i*(x-0.018*u),0,u*0.014,2*pen)
+    for j=-1,1,2 do
+        local X,Y = i*(x-0.032*u),j*(y-0.032*u)
+        diamond(X,Y,u*0.024,pen)
+        line(X,Y,i*(x-0.004*u),j*(y-0.004*u),pen*1.33,p)
+    end
+end
+if shine <= 0 then return end
+local function glint(i,j)
+    local f = (progress*dir*0.87+0.618*i+0.13*j)%1
+    local x0 = (2*f-1)*(x-cutout)
+    local y0 = j*(y-u*(count-1)*0.00465)
+    local d = math.sin(math.pi*f)*shine*(0.55+0.45*math.cos(9*f+i)^4)
+    return x0,y0,d
+end
+obj.load("figure","円",third,128)
+for j=-1,1,2 do
+    for i=1,5 do
+        local X,Y,d = glint(i,j)
+        for m=1,9 do
+            oval(X,Y,m*u*0.017,m*u*0.0056,d*0.166)
+        end
+    end
+end
+solid(third)
+for j=-1,1,2 do
+    for i=1,5 do
+        local X,Y,d = glint(i,j)
+        spark(X,Y,d*u*0.032,d)
+        line(X-d*u*0.12,Y,X+d*u*0.12,Y,pen,d)
+    end
+end
+
+@05 円窓と花吹雪
+--track0:枠の幅%,3,24,12,1
+--track1:花びら,0,80,42,1
+--track2:回転角,0,270,76,1
+--track3:発光%,0,100,70,1
+--check0:風を反転,0
+--dialog:壁面/col,col1=0x173C42;縁飾り/col,col2=0xDFCC93;光/col,col3=0x7DEBD9;
+-- フレームバッファの中央をカットに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b = w/2,h/2
+local dir = obj.check0 and -1 or 1
+local e = t*t*(3-2*t)
+local progress = k/(n-1)
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local main,accent,third = col1 or 0x173C42,col2 or 0xDFCC93,col3 or 0x7DEBD9
+local function box(l,u,r,d,p)
+    if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,u,0,r,u,0,r,d,0,l,d,0, 0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy = X-x,Y-y
+    local d = math.sqrt(dx*dx+dy*dy)
+    if d < 0.01 or s <= 0 or p <= 0 then return end
+    local u,v = dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+u,y+v,0,X+u,Y+v,0,X-u,Y-v,0,x-u,y-v,0,
+        0,0,16,0,16,16,0,16,p)
+end
+local function arc(x,y,rx,ry,start,span,s,p,count)
+    if rx < 0.1 or ry < 0.1 or p <= 0 then return end
+    local X,Y = x+rx*math.cos(start),y+ry*math.sin(start)
+    for j=1,count do
+        local angle = start+span*j/count
+        local U,V = x+rx*math.cos(angle),y+ry*math.sin(angle)
+        line(X,Y,U,V,s,p)
+        X,Y = U,V
+    end
+end
+local function oval(x,y,rx,ry,p)
+    box(x-rx,y-ry,x+rx,y+ry,p)
+end
+local u = math.min(w,h)
+local pi = math.pi
+local d = math.sqrt(a*a+b*b)
+local s = math.max(0.6,u*0.0028)
+local glow = obj.track3/100
+local angle = dir*math.rad(obj.track2)*(progress-0.5)
+local thick = u*obj.track0/100
+local r = (d+0.025*u+2)*(1-e)^1.36
+local outer = r+thick
+local light = ease((t-0.5)*2)*glow
+-- 残す映像を円窓の内側に限定する。外を覆う台形同士を少しだけ重ねる。
+if r > 0.5 then
+    obj.draw()
+    obj.setoption("antialias",0)
+    solid(main)
+    local R = d*1.08+4
+    for i=1,96 do
+        local v,V = (i-1.02)*pi/48,(i+0.02)*pi/48
+        local x,y,X,Y = math.cos(v),math.sin(v),math.cos(V),math.sin(V)
+        obj.drawpoly(r*x,r*y,0,R*x,R*y,0,R*X,R*Y,0,r*X,r*Y,0)
+    end
+else
+    solid(main)
+    box(-a-1,-b-1,a+1,b+1,1)
+end
+obj.setoption("antialias",1)
+local function ring(radius,pen,p)
+    if p <= 0 then return end
+    local inner,outer = math.max(0.1,radius-pen/2),radius+pen/2
+    local x,y = 1,0
+    for i=1,96 do
+        local z = i*pi/48
+        local X,Y = math.cos(z),math.sin(z)
+        obj.drawpoly(x*inner,y*inner,0,x*outer,y*outer,0,X*outer,Y*outer,0,
+            X*inner,Y*inner,0,0,0,16,0,16,16,0,16,p)
+        x,y = X,Y
+    end
+end
+solid(third)
+ring(r+thick*0.51,thick,0.20)
+for i=1,5 do ring(r+thick*0.14,i*0.026*u,0.105*light) end
+solid(accent)
+ring(r+s,2.4*s,1)
+ring(outer,s,1)
+ring(outer-0.09*thick,0.6*s,0.9)
+-- 回る円窓に菱形の透かしと彫金の目盛りを入れる。
+for i=1,36 do
+    local z = i*pi/18+angle
+    local x,y = math.cos(z),math.sin(z)
+    local f = r+thick*0.53
+    local l = math.min(f*0.060,thick*0.16)
+    local m = thick*(i%3 == 0 and 0.28 or 0.15)
+    if i%3 == 0 then
+        for j=-1,1,2 do
+            for k=-1,1,2 do
+                line(f*x-j*l*y,f*y+j*l*x,(f+k*m)*x,(f+k*m)*y,s*0.87,1)
+            end
+        end
+    else
+        line((f-m)*x,(f-m)*y,(f+m)*x,(f+m)*y,s*0.74,0.85)
+    end
+end
+-- 窓が閉じる間は、周囲で別の淡い光輪が開く。
+solid(third)
+for i=1,4 do
+    local z = i*pi/2-angle*0.5
+    local cx,cy = u*0.565*math.cos(z),u*0.565*math.sin(z)
+    for m=1,2 do
+        local g = u*(0.214+0.02*m)
+        arc(cx,cy,g,g,0,2*pi,s,light*0.73,48)
+    end
+    for j=1,12 do
+        local v = j*pi/6-angle
+        local x,y = math.cos(v)*u,math.sin(v)*u
+        line(cx+x*0.191,cy+y*0.191,cx+x*0.219,cy+y*0.219,s,light)
+    end
+end
+obj.load("figure","円",third,128)
+for m=1,12 do
+    local g = u*(0.02+m*0.022)
+    oval(0,0,g,g,light*0.21)
+end
+-- 花びらを奥から手前へ。横風と自転を一枚ずつずらす。
+obj.load("figure","円",0xFFFEF2,64)
+for i=1,math.floor(obj.track1+0.5) do
+    local z = progress*(4+i%6)+i*4.12
+    local depth = 0.32+0.68*(i*0.618%1)^3
+    local X = dir*w*(((i*0.386+progress*0.87)%1)*1.16-0.58)
+    local Y = h*((i*0.713%1)-0.5+0.18*math.sin(z*0.62)-0.19*(progress-0.5))
+    local L = u*depth*(0.024+0.026*progress)*ease(t/0.48)
+    local D = L*(0.085+0.36*math.sin(z)^2)
+    local c,g = math.cos(dir*z),math.sin(dir*z)
+    local l,v,m,n = L*c,L*g,-D*g,D*c
+    if L > 0.1 then
+        obj.drawpoly(X-l-m,Y-v-n,0,X+l-m,Y+v-n,0,X+l+m,Y+v+n,0,X-l+m,Y-v+n,0,
+            0,0,64,0,64,64,0,64,math.min(1,depth+0.37))
+    end
+end
+
+@06 金の風
+--track0:渦の径%,60,170,115,1
+--track1:巻き角,180,720,490,1
+--track2:火の粉,0,160,95,1
+--track3:白さ%,0,100,100,1
+--check0:左右反転,0
+--dialog:炎色/col,col1=0xFF9C35;金色/col,col2=0xFFDB48;白光/col,col3=0xFFFDE3;
+-- フレームバッファの中央をカットに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b = w/2,h/2
+local dir = obj.check0 and -1 or 1
+local e = t*t*(3-2*t)
+local progress = k/(n-1)
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local main,accent,third = col1 or 0xFF9C35,col2 or 0xFFDB48,col3 or 0xFFFDE3
+local function box(l,u,r,d,p)
+    if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,u,0,r,u,0,r,d,0,l,d,0, 0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy = X-x,Y-y
+    local d = math.sqrt(dx*dx+dy*dy)
+    if d < 0.01 or s <= 0 or p <= 0 then return end
+    local u,v = dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+u,y+v,0,X+u,Y+v,0,X-u,Y-v,0,x-u,y-v,0,
+        0,0,16,0,16,16,0,16,p)
+end
+local function oval(x,y,rx,ry,p)
+    box(x-rx,y-ry,x+rx,y+ry,p)
+end
+local function spark(x,y,r,p)
+    line(x-r,y,x+r,y,r*0.11,p)
+    line(x,y-r*1.5,x,y+r*1.5,r*0.12,p)
+    line(x-r*0.35,y,x+r*0.35,y,r*0.29,p)
+end
+obj.draw()
+local u = math.min(w,h)
+local pi = math.pi
+local q = progress
+local cx = w*((q-0.5)*1.33-0.105)
+local cy = h*(0.085-0.19*(q-0.5))
+local scale = u*obj.track0/100*(0.29+0.82*e)
+local spin = math.rad(obj.track1)
+local wind = ease(t/0.70)
+local function path(f,j)
+    local z = (q-0.5)*4.8+f*spin-2.61
+    local ripple = math.sin(24*f+4*j+q*18)+0.45*math.sin(59*f+5*j-q*25)
+    local r = scale*(0.025+f^1.72)*(1+0.038*ripple+0.063*j)
+    return dir*(cx+r*math.cos(z)*1.21),cy+r*math.sin(z),ripple,r,z
+end
+-- 標準の円図形を重ね、風の軌跡に細長い光だまりを作る。
+obj.load("figure","円",main,128)
+for i=1,56 do
+    local x,y = path(i/56,0)
+    local r = u*(i/56+0.36)*0.227
+    oval(x,y,r,r,0.115*e)
+    oval(x,y,r*0.56,r*0.56,0.20*e)
+end
+obj.setoption("antialias",1)
+local function ribbon(j,width,alpha)
+    -- 隣同士で頂点を共有し、太い帯の曲がり角にも隙間を作らない。
+    local l,v,r,s
+    for i=0,76 do
+        local f = i/76
+        local x,y,noise,radius,z = path(f,j)
+        local tip = 0.06+0.94*ease(f/0.117)
+        local d = math.min(radius*0.79,tip*width*u*(0.24+f)*(1+0.33*noise)*0.5)
+        local dx,dy = d*math.cos(z)*1.21,dir*d*math.sin(z)
+        local L,V,R,S = x-dx,y-dy,x+dx,y+dy
+        local p = alpha*wind
+        if j ~= 0 then p = p*(0.52+0.48*math.sin(19*f+11*j-q*21)) end
+        if i > 0 and p > 0 then
+            obj.drawpoly(l,v,0,r,s,0,R,S,0,L,V,0,0,0,16,0,16,16,0,16,p)
+        end
+        l,v,r,s = L,V,R,S
+    end
+end
+solid(accent)
+ribbon(0,0.17,0.45)
+ribbon(0,0.113,0.85)
+ribbon(-2,0.046,0.87)
+ribbon(2,0.028,0.93)
+solid(third)
+for j=-3,3 do
+    ribbon(j,j == 0 and 0.035 or 0.014,1)
+end
+-- 火の粉はそれぞれの寿命の前後で消し、フレームを戻しても同じ配置にする。
+local count = math.floor(obj.track2+0.5)
+for i=1,count do
+    local age = (i*0.639+q*1.31)%1
+    local f = (i*0.413+0.074*q)%1
+    local x,y = path(f,0)
+    local z = i*2.39+q
+    local dx,dy = dir*u*math.cos(z),u*math.sin(z)
+    local length = 0.012+0.022*math.sin(i*7.4)^4
+    local fade = wind*math.sin(age*pi)
+    local X,Y = x+dx*age*0.39,y+dy*age*0.39
+    line(X,Y,X+dx*length,Y+dy*length,u*0.0049,fade)
+    if i%7 == 0 then spark(X,Y,u*0.021*fade,fade) end
+end
+-- 境目で光を広げ、渦の輪郭を残しながら抜く。
+box(-a-1,-b-1,a+1,b+1,obj.track3/100*(pre and t^5 or t^3))
