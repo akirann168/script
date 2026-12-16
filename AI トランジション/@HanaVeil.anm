@@ -23,6 +23,15 @@ local function ease(x)
     return x*x*(3-2*x)
 end
 local main,accent,third = col1 or 0x8A9EBD,col2 or 0xFFF1CF,col3 or 0xFFFDFC
+-- 素材がないときは図形だけで描く。
+local function texture(name)
+    local file = "素材\\"..name..".png"
+    local ok,hit = pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then
+        ok,hit = pcall(obj.copybuffer,"obj","image:"..file)
+    end
+    return ok and hit and obj.w > 1 and obj.h > 1
+end
 local function box(l,u,r,d,p)
     if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
     local W,H = obj.w,obj.h
@@ -69,7 +78,16 @@ local shine = obj.track2/100
 local fade = ease(t/0.74)
 local count = math.floor(obj.track0+0.5)
 solid(main)
-box(-a-1,-b-1,a+1,b+1,obj.track3/100*t^2.7)
+local sky = obj.track3/100*t^2.7
+box(-a-1,-b-1,a+1,b+1,sky)
+-- 遠い雲は雪よりゆっくり流す。光源と一緒に左右反転する。
+if sky > 0 and texture("Atmosphere") then
+    local s = math.min(obj.w/w,obj.h/h)*0.90
+    local x = obj.w/2+w*s*0.058*(q-0.5)*wind
+    local l,r = x-dir*a*s,x+dir*a*s
+    local v,V = (obj.h-h*s)/2,(obj.h+h*s)/2
+    obj.drawpoly(-a,-b,0,a,-b,0,a,b,0,-a,b,0,l,v,r,v,r,V,l,V,sky*0.62)
+end
 -- 右上の一点から広がる光に濃淡をつけ、雪の奥に置く。
 if shine > 0 then
     obj.load("figure","円",accent,128)
@@ -146,6 +164,15 @@ local function ease(x)
     return x*x*(3-2*x)
 end
 local main,accent,third = col1 or 0x779FEB,col2 or 0xFFA7C5,col3 or 0xFFFDF0
+-- 素材がないときは図形だけで描く。
+local function texture(name)
+    local file = "素材\\"..name..".png"
+    local ok,hit = pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then
+        ok,hit = pcall(obj.copybuffer,"obj","image:"..file)
+    end
+    return ok and hit and obj.w > 1 and obj.h > 1
+end
 local function box(l,u,r,d,p)
     if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
     local W,H = obj.w,obj.h
@@ -197,6 +224,16 @@ local sky = obj.track3/100
 -- 青い空から薄紅の地平線へ、下側には水面の照り返しを置く。
 solid(main)
 box(-a-1,-b-1,a+1,b+1,t^2*sky)
+-- 地平線で雲を折り返し、下側は浅く圧縮して朝焼けを重ねる。
+if sky > 0 and texture("Atmosphere") then
+    local s = math.min(obj.w/w,obj.h/(b+y))*0.92
+    local x = obj.w/2-dir*w*s*0.06*(q-0.5)
+    local l,r = x-a*s,x+a*s
+    local V = obj.h*0.96
+    local v = V-(b+y)*s
+    obj.drawpoly(-a,-b,0,a,-b,0,a,y,0,-a,y,0,l,v,r,v,r,V,l,V,t*t*sky*0.72)
+    obj.drawpoly(-a,y,0,a,y,0,a,b,0,-a,b,0,l,V,r,V,r,v,l,v,t*t*sky*0.37)
+end
 solid(accent)
 for i=1,78 do
     local f = i/78
@@ -283,6 +320,15 @@ local function ease(x)
     return x*x*(3-2*x)
 end
 local main,accent,third = col1 or 0x05040C,col2 or 0xFFCFED,col3 or 0xA293DC
+-- 素材がないときは図形だけで描く。
+local function texture(name)
+    local file = "素材\\"..name..".png"
+    local ok,hit = pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then
+        ok,hit = pcall(obj.copybuffer,"obj","image:"..file)
+    end
+    return ok and hit and obj.w > 1 and obj.h > 1
+end
 local function box(l,u,r,d,p)
     if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
     local W,H = obj.w,obj.h
@@ -353,6 +399,29 @@ local p = ease(t/(1-hold))
 local show = ease(t/0.52)
 solid(main)
 box(-a-1,-b-1,a+1,b+1,p)
+-- 着水点から離れるほど遅れて反射が揺れる。隣り合う帯の境界は共有。
+if texture("MoonWater") then
+    local s = math.min(obj.w/w,obj.h/h)*0.92
+    local center = obj.w/2+dir*(age-fall)*w*s*0.024
+    local function row(d)
+        local f = age-math.abs(d-y)/u*1.25
+        local shift = f > 0 and 0.010*math.sin(29*f)*math.sin(pi*f) or 0
+        return center+w*s*shift,obj.h/2+d*s
+    end
+    local rows = math.min(48,h)
+    local v = -b
+    local X,T = row(v)
+    local m = a*s
+    obj.setoption("blend",4)
+    for i=1,rows do
+        local d = math.floor(i*h/rows)-b
+        local L,V = row(d)
+        obj.drawpoly(-a,v,0,a,v,0,a,d,0,-a,d,0,
+            X-m,T,X+m,T,L+m,V,L-m,V,p*0.89)
+        v,X,T = d,L,V
+    end
+    obj.setoption("blend",0)
+end
 -- 接水時には水平になり、その後も小さく揺れる。
 local x = dir*w*(0.34*fall+0.097*math.sin(7*fall)*fall-0.043*age)
 local z = dir*(-0.09-0.97*math.sin(6.6*fall)-2.78*fall+0.18*math.sin(11*age))

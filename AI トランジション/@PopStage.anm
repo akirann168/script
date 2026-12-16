@@ -204,6 +204,15 @@ if t <= 0 then return end
 local a,b = w/2,h/2
 local progress = k/(n-1)
 local main,accent,third = col1 or 0xFF8C43,col2 or 0xFFEE55,col3 or 0xFFFEF9
+-- 素材がないときは図形だけで描く。
+local function texture(name)
+    local file = "素材\\"..name..".png"
+    local ok,hit = pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then
+        ok,hit = pcall(obj.copybuffer,"obj","image:"..file)
+    end
+    return ok and hit and obj.w > 1 and obj.h > 1
+end
 local function box(l,u,r,d,p)
     if p <= 0 or r-l < 0.01 or d-u < 0.01 then return end
     local W,H = obj.w,obj.h
@@ -228,8 +237,22 @@ local function halo(c,cx,cy,radius,level)
         box(cx-u,cy-v,cx+u,cy+v,level*(0.11+0.12*(1-q)))
     end
 end
-halo(main,x,y,r,p)
-halo(accent,x,y,r*0.76,p)
+-- 光源に合わせて光条を移動。黒い部分を残さず、周囲の光だけを薄くする。
+local level = p
+if texture("Amber") then
+    local W,H = obj.w,obj.h
+    local U,V = 0,W
+    if obj.check0 then U,V = W,0 end
+    local rx = r*(1.74-0.36*p)
+    local ry = rx*H/W
+    obj.setoption("blend",4)
+    obj.drawpoly(x-rx,y-ry,0,x+rx,y-ry,0,x+rx,y+ry,0,x-rx,y+ry,0,
+        U,0,V,0,V,H,U,H,math.min(1,p*2.35))
+    obj.setoption("blend",0)
+    level = p*(0.21+0.11*p)
+end
+halo(main,x,y,r,level)
+halo(accent,x,y,r*0.76,level)
 halo(main,-x*1.6,-y*0.65,r*0.81,0.25*p)
 solid(third)
 local white = pre and t^6 or 1-(1-t)^2

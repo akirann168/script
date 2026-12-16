@@ -411,17 +411,26 @@ if t <= 0 then return end
 local a,b = w/2,h/2
 local e = t*t*(3-2*t)
 local dir = obj.check0 and -1 or 1
+-- 素材がないときは図形だけで描く。
+local function texture(name)
+    local file = "素材\\"..name..".png"
+    local ok,hit = pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then
+        ok,hit = pcall(obj.copybuffer,"obj","image:"..file)
+    end
+    return ok and hit and obj.w > 1 and obj.h > 1
+end
 local function box(l,u,r,d,p)
     if p <= 0 or r <= l or d <= u then return end
     local x,y = obj.w,obj.h
     obj.drawpoly(l,u,0,r,u,0,r,d,0,l,d,0, 0,0,x,0,x,y,0,y,p)
 end
-local function card(x,y,rx,ry,ang,p)
+local function card(x,y,rx,ry,ang,p,l,t,r,b)
     local c,s = math.cos(ang),math.sin(ang)
     local u,v,m,q = c*rx,s*rx,-s*ry,c*ry
-    local W,H = obj.w,obj.h
+    if not l then l,t,r,b = 0,0,obj.w,obj.h end
     obj.drawpoly(x-u-m,y-v-q,0,x+u-m,y+v-q,0,x+u+m,y+v+q,0,x-u+m,y-v+q,0,
-        0,0,W,0,W,H,0,H,p)
+        l,t,r,t,r,b,l,b,p)
 end
 local function solid(c)
     obj.load("figure","四角形",c,16)
@@ -447,8 +456,21 @@ if not obj.copybuffer("obj","tmp") then return end
 card(x,y,a*s,b*s,rad,1)
 tone((col1 or 0xFFE2C8),150)
 card(x,y,a*s,b*s,rad,e*obj.track3/100)
+-- コマ送りに合わせて埃の位置を変える。印画の枠の外には出さない。
+local scratches = math.floor(obj.track2+0.5)
+if scratches > 0 and texture("FilmDust") then
+    local frame = math.floor(k*24/obj.framerate)
+    local scale = math.min(obj.w/w,obj.h/h)*0.91
+    local l = (obj.w-w*scale)*(0.5+0.44*math.sin(frame*0.77))
+    local v = (obj.h-h*scale)*((frame*0.618)%1)
+    local bottom = v+h*scale
+    if frame%2 == 1 then v,bottom = bottom,v end
+    obj.setoption("blend",4)
+    card(x,y,a*s,b*s,rad,e*math.min(0.92,0.28*math.sqrt(scratches)),l,v,l+w*scale,bottom)
+    obj.setoption("blend",0)
+end
 solid(0xFFF4DD)
-for i=1,math.floor(obj.track2+0.5) do
+for i=1,scratches do
     local l = w*((i*0.371+k*0.001*(i%3-1))%1)-a
     box(l,-b,l+w*(1+i%3)/1800,b,e*(0.08+0.07*math.sin(i+k)))
     local v = h*((k*0.327+i*0.615)%1)-b
