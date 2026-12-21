@@ -1,0 +1,640 @@
+@01 水鏡の揺れ
+--track0:揺れ%,0,100,63,1
+--track1:波の数,2,16,6,1
+--track2:光の粒,0,120,52,1
+--track3:水の濃さ%,0,100,100,1
+--check0:波を反転,0
+--dialog:水色/col,col1=0xCEEDEE;深み/col,col2=0x247580;反射/col,col3=0xFCFFFF;
+-- フレームバッファの中央を映像の切り替わりに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b,u = w/2,h/2,math.min(w,h)
+local dir = obj.check0 and -1 or 1
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local e = ease(t)
+local q = pre and t/2 or 1-t/2
+local pi = math.pi
+local function box(l,v,r,d,p)
+    if p <= 0 or r-l < 0.001 or d-v < 0.001 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+local function fill(c,p)
+    solid(c)
+    box(-a-1,-b-1,a+1,b+1,p)
+end
+local c1,c2,c3 = col1 or 0xCEEDEE,col2 or 0x247580,col3 or 0xFCFFFF
+local function noise(i)
+    return (math.sin(78.233*i+13.8)*43758.5453)%1
+end
+local function disc(x,y,r,p)
+    box(x-r,y-r,x+r,y+r,p)
+end
+local function light(x,y,r,p)
+    for i=16,1,-1 do
+        disc(x,y,r*i/16,p*(1.06-i/17))
+    end
+end
+-- 元の絵を横帯に分け、隣の帯とサンプル位置を共有する。
+local amp = obj.track0/100*e
+local waves = obj.track1
+local rows = math.min(128,h)
+local scale = 1-0.18*amp
+local function offset(f)
+    local z = 2*pi*(f*waves-dir*q*1.7)
+    return w*amp*(0.049*math.sin(z)+0.021*math.sin(z*1.83+q*7))
+end
+obj.setoption("antialias",0)
+local X = offset(0)
+for i=1,rows do
+    local f,g = (i-1)/rows,i/rows
+    local y,Y = h*f-b,h*g-b
+    local L = offset(g)
+    local v,V = b+scale*y,b+scale*Y
+    local l,r = a-a*scale,a+a*scale
+    obj.drawpoly(-a,y,0,a,y,0,a,Y,0,-a,Y,0,l+X,v,r+X,v,r+L,V,l+L,V,1)
+    X = L
+end
+fill(c1,t^3*obj.track3/100)
+-- 波頭では細く、谷では幅のある反射にする。
+for j=1,2 do
+    solid(j == 1 and c2 or c3)
+    for i=1,rows do
+        local f = (i-0.5)/rows
+        local z = 2*pi*(f*waves-dir*q*1.7)
+        local power = (0.5+0.5*math.cos(z+j*pi))^3
+        local l = w*0.28*math.sin(f*7+q*5)
+        local y = (i-1)*h/rows-b
+        box(-a,y,a,y+h/rows,e*power*0.14)
+        box(l-w*0.23,y,l+w*0.23,y+h/rows,e*power*0.13)
+    end
+end
+obj.load("figure","円",c3,64)
+for i=1,math.floor(obj.track2+0.5) do
+    local f = (noise(i)+q*0.32)%1
+    local x = (noise(i+125)-0.5)*w+offset(f)
+    local y = b-f*h
+    local r = u*(0.002+0.021*noise(i+90)^3)
+    local p = e*math.sin(pi*f)^0.5*math.sin(i+8*q)^2
+    box(x-2*r,y-r,x+2*r,y+r,p*0.24)
+    disc(x,y,r*0.54,p)
+end
+
+@02 フィルム送り
+--track0:枠幅%,4,18,8,1
+--track1:穴の数,3,14,6,1
+--track2:送り量,1,8,3,1
+--track3:露光%,0,100,100,1
+--check0:逆送り,0
+--dialog:フィルム/col,col1=0x100F1B;縁光/col,col2=0xFFB775;露光色/col,col3=0xFFFDF5;
+-- フレームバッファの中央を映像の切り替わりに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b,u = w/2,h/2,math.min(w,h)
+local dir = obj.check0 and -1 or 1
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local e = ease(t)
+local q = pre and t/2 or 1-t/2
+local pi = math.pi
+local function box(l,v,r,d,p)
+    if p <= 0 or r-l < 0.001 or d-v < 0.001 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+local function fill(c,p)
+    solid(c)
+    box(-a-1,-b-1,a+1,b+1,p)
+end
+local c1,c2,c3 = col1 or 0x100F1B,col2 or 0xFFB775,col3 or 0xFFFDF5
+-- 送りの途中で上下に隣のコマをつなぐ。
+local speed = obj.track2
+local f = (dir*speed*(pre and t^3 or 2-t^3))%1
+local split = h*f
+obj.setoption("antialias",0)
+if split > 0.001 and h-split > 0.001 then
+    obj.drawpoly(-a,-b,0,a,-b,0,a,split-b,0,-a,split-b,0,
+        0,h-split,w,h-split,w,h,0,h,1)
+    obj.drawpoly(-a,split-b,0,a,split-b,0,a,b,0,-a,b,0,
+        0,0,w,0,w,h-split,0,h-split,1)
+else
+    obj.draw()
+end
+fill(c3,obj.track3/100*t^5)
+local v = ease(t*2.4)
+local width = w*obj.track0/100
+local pitch = h/math.floor(obj.track1+0.5)
+local y0 = (dir*speed*q*1.7)%1*pitch-b
+solid(c1)
+local s = h*0.035*v
+for j=-1,1 do
+    local Y = split-b+j*h
+    box(-a,Y-s,a,Y+s,v)
+end
+-- 送り穴で下の映像を見せ、孔の四隅を丸める。
+for side=-1,1,2 do
+    local center = side*(a+width*(0.5-v))
+    local R = width*0.31
+    local D = pitch*0.32
+    local radius = math.min(R,D)*0.44
+    box(center-width/2,-b,center-R,b,v)
+    box(center+R,-b,center+width/2,b,v)
+    for i=-1,math.floor(obj.track1+0.5)+1 do
+        local y = y0+i*pitch
+        box(center-R,y+D,center+R,y+pitch-D,v)
+        for j=1,5 do
+            local l = radius*(1-math.sqrt(1-((j-0.5)/5)^2))
+            for sign=-1,1,2 do
+                local Y = y+sign*(D-radius+(j-0.5)*radius/5)
+                box(center-R,Y-radius/10,center-R+l,Y+radius/10,v)
+                box(center+R-l,Y-radius/10,center+R,Y+radius/10,v)
+            end
+        end
+    end
+end
+solid(c2)
+for side=-1,1,2 do
+    local x = side*(a-v*width)
+    for i=1,6 do
+        box(x-i*u*0.0018,-b,x+i*u*0.0018,b,v*0.115)
+    end
+end
+
+@03 ゲージ回復
+--track0:長さ%,35,88,70,1
+--track1:段数,1,3,2,1
+--track2:分割数,4,32,14,1
+--track3:暗さ%,0,100,100,1
+--check0:右から,0
+--dialog:背景/col,col1=0x15142E;回復/col,col2=0x56F7B3;予備/col,col3=0xFFCB51;
+-- フレームバッファの中央を映像の切り替わりに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b,u = w/2,h/2,math.min(w,h)
+local dir = obj.check0 and -1 or 1
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local e = ease(t)
+local q = pre and t/2 or 1-t/2
+local pi = math.pi
+local function box(l,v,r,d,p)
+    if p <= 0 or r-l < 0.001 or d-v < 0.001 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+local function fill(c,p)
+    solid(c)
+    box(-a-1,-b-1,a+1,b+1,p)
+end
+local c1,c2,c3 = col1 or 0x15142E,col2 or 0x56F7B3,col3 or 0xFFCB51
+local function line(x,y,X,Y,s,p)
+    local dx,dy = X-x,Y-y
+    local d = math.sqrt(dx*dx+dy*dy)
+    if d < 0.01 or s <= 0 or p <= 0 then return end
+    local l,v = dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,
+        0,0,16,0,16,16,0,16,p)
+end
+local function mix(c,d,f)
+    local function channel(m)
+        local x,y = math.floor(c/m)%256,math.floor(d/m)%256
+        return math.floor(x+(y-x)*f+0.5)*m
+    end
+    return channel(65536)+channel(256)+channel(1)
+end
+obj.draw()
+local p = ease(t/0.62)
+local bar = w*obj.track0/100
+local rows = math.floor(obj.track1+0.5)
+local count = math.floor(obj.track2+0.5)
+local space = u*0.062
+local height = space*0.49
+local margin = u*0.012
+local start = -bar/2
+local shift = -h*0.18*(1-p)
+fill(c1,obj.track3/100*ease(t^2))
+-- 上段から消耗し、切り替え時に残量が底を打ってから再充填する。
+for j=1,rows do
+    local y = (j-(rows+1)/2)*space+shift
+    local c = j == 1 and c2 or (j == 2 and c3 or 0xEC77FF)
+    local low = 0.05+(j-1)*0.18
+    local ratio = 1-(1-low)*ease(t^(0.8+0.27*j))
+    local tip = start+ratio*bar
+    solid(0x080A1C)
+    box(start-margin,y-height/2-margin,-start+margin,y+height/2+margin,p)
+    solid(0x434063)
+    box(start,y-height/2,-start,y+height/2,p)
+    local color = mix(c,0xFF426B,ease((0.35-ratio)/0.23))
+    for i=1,count do
+        local x = start+bar*(i-1)/count
+        local X = math.min(tip,start+bar*(i-0.065)/count)
+        if X > x then
+            if dir < 0 then x,X = -X,-x end
+            solid(color)
+            box(x,y-height/2,X,y+height/2,p)
+            solid(0xFFFFFF)
+            box(x,y-height/2,X,y-height*0.28,0.59*p)
+        end
+    end
+    solid(0xFFFFFF)
+    box(dir*tip-u*0.002,y-height*0.7,dir*tip+u*0.002,y+height*0.7,p)
+end
+-- 横に走る脈波と上の目盛り。
+local tick = space*(rows*0.5+0.19)
+solid(c2)
+for i=0,count do
+    local x = bar*(i/count-0.5)
+    local r = u*(i%4 == 0 and 0.017 or 0.007)
+    box(x-u*0.001,shift-tick-r,x+u*0.001,shift-tick,p*0.8)
+end
+-- 上部に稲妻の紋章と、左右に伸びる充填ランプを描く。
+local cy = shift-tick-u*0.121
+local size = u*(0.073+0.014*t^7)
+local charge = mix(c2,0xFF426B,ease((t-0.67)/0.32))
+local function diamond(r,c)
+    solid(c)
+    obj.drawpoly(0,cy-r,0,r,cy,0,0,cy+r,0,-r,cy,0,
+        0,0,16,0,16,16,0,16,p)
+end
+diamond(size*1.28,0x090B1E)
+diamond(size*1.14,charge)
+diamond(size,0x292B52)
+local function bolt(x1,y1,x2,y2,x3,y3,x4,y4)
+    local r = size
+    obj.drawpoly(r*x1,cy+r*y1,0,r*x2,cy+r*y2,0,r*x3,cy+r*y3,0,
+        r*x4,cy+r*y4,0,0,0,16,0,16,16,0,16,p)
+end
+solid(0xFFFFFF)
+bolt(0.12,-0.68,0.38,-0.68,0.06,0.08,-0.42,0.08)
+bolt(-0.06,-0.08,0.42,-0.08,-0.21,0.68,-0.26,0.68)
+for side=-1,1,2 do
+    for j=1,7 do
+        local x = side*(1.52*size+j*u*0.032)
+        local d = u*(0.022-j*0.0021)
+        solid(j <= 1+6*(1-e) and charge or 0x3D405F)
+        box(x-u*0.011,cy-d,x+u*0.011,cy+d,p)
+    end
+end
+local y = shift+tick+space*0.72
+local phase = -0.55+1.1*q
+solid(c2)
+local X,Y
+for i=0,150 do
+    local f = i/150-0.5
+    local z = (f-phase)*28
+    local x = dir*bar*f
+    local v = y-space*math.cos(z*2.5)*math.exp(-z*z*0.57)
+    if X then line(X,Y,x,v,u*0.0045,p) end
+    X,Y = x,v
+end
+obj.load("figure","円",0xFFFFFF,32)
+local x = dir*bar*phase
+box(x-u*0.006,y-space-u*0.006,x+u*0.006,y-space+u*0.006,p*ease(t/0.45))
+
+@04 虹の飛沫
+--track0:傾き%,-60,60,26,1
+--track1:波打ち%,0,100,64,1
+--track2:飛沫数,0,90,32,1
+--track3:彩度%,0,100,93,1
+--check0:右から,0
+--dialog:上端/col,col1=0xFF535C;暖色/col,col2=0xFFF268;青色/col,col3=0x3984FF;
+-- フレームバッファの中央を映像の切り替わりに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b,u = w/2,h/2,math.min(w,h)
+local dir = obj.check0 and -1 or 1
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local e = ease(t)
+local q = pre and t/2 or 1-t/2
+local pi = math.pi
+local function box(l,v,r,d,p)
+    if p <= 0 or r-l < 0.001 or d-v < 0.001 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+local function fill(c,p)
+    solid(c)
+    box(-a-1,-b-1,a+1,b+1,p)
+end
+local c1,c2,c3 = col1 or 0xFF535C,col2 or 0xFFF268,col3 or 0x3984FF
+local function mix(c,d,f)
+    local function channel(m)
+        local x,y = math.floor(c/m)%256,math.floor(d/m)%256
+        return math.floor(x+(y-x)*f+0.5)*m
+    end
+    return channel(65536)+channel(256)+channel(1)
+end
+local function noise(i)
+    return (math.sin(78.233*i+13.8)*43758.5453)%1
+end
+obj.draw()
+local tilt = obj.track0/100
+local rough = obj.track1/100
+local function tint(f)
+    local colors = {c1,mix(c1,c2,0.55),c2,0x69FD81,0x29E6F7,c3,0xBE61FF}
+    local z = math.min(5.999,math.max(0,f*6))
+    local i = math.floor(z)+1
+    return mix(0xFFFFFF,mix(colors[i],colors[i+1],z%1),obj.track3/100)
+end
+local function edge(f)
+    local z = 2*pi*f
+    return tilt*(0.5-f)+rough*(0.085*math.sin(z*3+q*4)+
+        0.046*math.cos(z*7-q*3)+0.092*math.sin(z*5+q*3)^9)
+end
+-- 各色の帯を左右で斜めにつなぎ、先端と後端の形を変える。
+local center = (q-0.5)*4.8
+local function bounds(f)
+    local l = center-1.125+edge(f)
+    local r = center+1.125+edge(f+0.033)
+    if dir < 0 then return -r*w,-l*w end
+    return l*w,r*w
+end
+obj.setoption("antialias",0)
+local rows = math.min(160,h)
+if t == 1 then fill(c2,1) end
+for i=1,rows do
+    local f,g = (i-1)/rows,i/rows
+    local y,Y = f*h-b,g*h-b
+    local l,r = bounds(f)
+    local L,R = bounds(g)
+    if math.max(r,R) > -a and math.min(l,L) < a then
+        solid(tint(f+0.058*math.sin(4*f+q*8)))
+        obj.drawpoly(l,y,0,r,y,0,R,Y,0,L,Y,0,0,0,16,0,16,16,0,16,1)
+    end
+end
+-- 飛沫の先は丸く、尾は細く引く。
+for i=1,math.floor(obj.track2+0.5) do
+    local f = noise(i)
+    local y = (f-0.5)*h
+    local l,r = bounds(f)
+    local sign = pre and dir or -dir
+    local x = (sign > 0 and r or l)+sign*w*(0.032+0.32*noise(i+99))
+    local s = u*(0.004+0.037*noise(i+30)^2)
+    if math.abs(x) < a+4*s then
+        obj.load("figure","円",tint(f+0.058*math.sin(4*f+q*8)),48)
+        for j=0,8 do
+            local X = x-sign*j*s*0.32
+            local Y = y+tilt*dir*(x-X)
+            local R = s*(1-0.115*j)
+            box(X-R,Y-R,X+R,Y+R,ease(t/0.2))
+        end
+    end
+end
+
+@05 三方の閃光
+--track0:距離%,12,60,38,1
+--track1:回転角,0,180,38,1
+--track2:光の粒,0,84,41,1
+--track3:白さ%,0,100,100,1
+--check0:逆回転,0
+--dialog:外光/col,col1=0x1C82FF;内光/col,col2=0x16FFED;閃光/col,col3=0xFFFFFF;
+-- フレームバッファの中央を映像の切り替わりに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b,u = w/2,h/2,math.min(w,h)
+local dir = obj.check0 and -1 or 1
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local e = ease(t)
+local q = pre and t/2 or 1-t/2
+local pi = math.pi
+local function box(l,v,r,d,p)
+    if p <= 0 or r-l < 0.001 or d-v < 0.001 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+local function fill(c,p)
+    solid(c)
+    box(-a-1,-b-1,a+1,b+1,p)
+end
+local c1,c2,c3 = col1 or 0x1C82FF,col2 or 0x16FFED,col3 or 0xFFFFFF
+local function disc(x,y,r,p)
+    box(x-r,y-r,x+r,y+r,p)
+end
+local function light(x,y,r,p)
+    for i=16,1,-1 do
+        disc(x,y,r*i/16,p*(1.06-i/17))
+    end
+end
+local function noise(i)
+    return (math.sin(78.233*i+13.8)*43758.5453)%1
+end
+local function star(x,y,r,p)
+    for i=1,9 do
+        local l = r*(i/9)^2
+        local d = r*0.22*(1.05-i/9)^2
+        box(x-l,y-d,x+l,y+d,p)
+        box(x-d,y-l*1.3,x+d,y+l*1.3,p)
+    end
+end
+obj.draw()
+local fade = ease(t/0.63)
+local R = u*obj.track0/100*(1-t^6)
+local angle = dir*math.rad(obj.track1)*(q-0.5)
+local radius = u*(0.045+0.23*t^2+0.31*t^9)
+-- 三つの光源が別々に膨らみ、中央で一つになる。
+for j=0,2 do
+    local z = angle+j*2*pi/3-pi/2
+    local x,y = R*math.cos(z),R*math.sin(z)
+    local r = radius*(1+0.063*math.sin(q*14+j*4))
+    obj.load("figure","円",c1,128)
+    light(x,y,r*1.82,fade*0.21)
+    obj.load("figure","円",c2,128)
+    disc(x,y,r,fade)
+    light(x,y,r*1.32,fade*0.32)
+    for i=1,12 do
+        local f = i*pi/6+angle
+        local d = r*(0.91+0.08*math.sin(7*i+q*11))
+        disc(x+d*math.cos(f),y+d*math.sin(f),r*0.15,fade)
+    end
+    obj.load("figure","円",c3,128)
+    disc(x,y,r*0.874,fade)
+    light(x,y,r*1.10,fade*0.45)
+    solid(c3)
+    star(x,y,r*1.46,fade)
+    solid(c2)
+    star(x+r*0.46,y-r*0.37,r*0.24,fade)
+end
+solid(c3)
+for i=1,math.floor(obj.track2+0.5) do
+    local z = noise(i)*2*pi+angle
+    local r = u*(0.17+0.66*noise(i+82))*(1.18-0.78*e)
+    local p = fade*math.sin(i+q*12)^2
+    star(r*math.cos(z),r*math.sin(z),u*(0.008+0.036*noise(i+6)),p)
+end
+fill(c3,t^8*obj.track3/100)
+
+@06 虹珠の誕生
+--track0:直径%,18,83,54,1
+--track1:浮上%,0,100,57,1
+--track2:星の数,0,100,48,1
+--track3:霞の濃さ%,0,100,100,1
+--check0:上下反転,0
+--dialog:朝霧/col,col1=0xFFF0B7;青緑/col,col2=0x4EE4E9;薄紅/col,col3=0xFF9BD8;
+-- フレームバッファの中央を映像の切り替わりに合わせる。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 4 or w < 2 or h < 2 then return end
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local cut = math.floor(n/2)
+local pre = k < cut
+local t = pre and k/(cut-1) or (n-1-k)/(n-1-cut)
+if t <= 0 then return end
+local a,b,u = w/2,h/2,math.min(w,h)
+local dir = obj.check0 and -1 or 1
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local e = ease(t)
+local q = pre and t/2 or 1-t/2
+local pi = math.pi
+local function box(l,v,r,d,p)
+    if p <= 0 or r-l < 0.001 or d-v < 0.001 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function solid(c)
+    obj.load("figure","四角形",c,16)
+end
+local function fill(c,p)
+    solid(c)
+    box(-a-1,-b-1,a+1,b+1,p)
+end
+local c1,c2,c3 = col1 or 0xFFF0B7,col2 or 0x4EE4E9,col3 or 0xFF9BD8
+local function disc(x,y,r,p)
+    box(x-r,y-r,x+r,y+r,p)
+end
+local function light(x,y,r,p)
+    for i=16,1,-1 do
+        disc(x,y,r*i/16,p*(1.06-i/17))
+    end
+end
+local function noise(i)
+    return (math.sin(78.233*i+13.8)*43758.5453)%1
+end
+local function mix(c,d,f)
+    local function channel(m)
+        local x,y = math.floor(c/m)%256,math.floor(d/m)%256
+        return math.floor(x+(y-x)*f+0.5)*m
+    end
+    return channel(65536)+channel(256)+channel(1)
+end
+local function star(x,y,r,p)
+    for i=1,9 do
+        local l = r*(i/9)^2
+        local d = r*0.22*(1.05-i/9)^2
+        box(x-l,y-d,x+l,y+d,p)
+        box(x-d,y-l*1.3,x+d,y+l*1.3,p)
+    end
+end
+obj.draw()
+local mist = obj.track3/100*ease(t/0.78)
+fill(0xE0E4F8,mist)
+-- 四隅の光を淡く重ね、中央に星を集める。
+local colors = {c1,c2,0x879FFF,c3}
+for i=1,4 do
+    obj.load("figure","円",colors[i],128)
+    local x,y = i%2 == 1 and -a or a,i < 3 and -b or b
+    for j=24,1,-1 do
+        local r = 1.14*j/24
+        box(x-w*r,y-h*r,x+w*r,y+h*r,mist*0.053)
+    end
+end
+local show = ease((t-0.15)/0.82)
+local y = dir*(0.5-q)*obj.track1/100*h*0.94
+local r = u*obj.track0/200*(0.08+0.92*show)
+solid(0xFFFFFF)
+for i=1,math.floor(obj.track2+0.5) do
+    local z = noise(i)*2*pi+q
+    local d = u*(0.08+noise(i+111)*0.79)*(1-0.58*e)
+    star(d*math.cos(z),y+d*math.sin(z),u*(0.005+0.021*noise(i+5)),e*math.sin(i+q*9)^2)
+end
+if show > 0 then
+    obj.load("figure","円",0xFFFFFF,128)
+    light(0,y,r*1.48,0.21*show)
+    disc(0,y,r*1.016,0.82*show)
+    -- 斜めに色を分け、球の内側に沿って反射色を回す。
+    local palette = {c3,0xACA0FF,c2,0x6CFFB3,c1}
+    local function point(i)
+        local z = (i/112-0.5)*pi*0.998
+        local X,Y = r*math.sin(z),r*math.cos(z)
+        local f = 0.58+0.41*math.sin(4*q)
+        local c,s = math.cos(f),math.sin(f)
+        return c*X-s*Y,y+s*X+c*Y,c*X+s*Y,y+s*X-c*Y
+    end
+    local l,v,L,V = point(0)
+    for i=1,112 do
+        local z = (i-0.5)*4/112
+        local j = math.floor(z)+1
+        local color = mix(palette[j],palette[j+1],z%1)
+        solid(mix(color,0xFFFFFF,0.62*(z/2-1)^4))
+        local m,n,M,N = point(i)
+        obj.drawpoly(l,v,0,L,V,0,M,N,0,m,n,0,0,0,16,0,16,16,0,16,show)
+        l,v,L,V = m,n,M,N
+    end
+    obj.load("figure","円",0xFFFFFF,128)
+    light(-r*0.39,y-r*0.16,r*0.72,show*0.38)
+    light(r*0.47,y+r*0.46,r*0.42,show*0.13)
+    disc(-r*0.44,y-r*0.49,r*0.124,show*0.82)
+    disc(-r*0.21,y-r*0.65,r*0.051,show)
+    solid(0xFFFFFF)
+    star(r*0.67,y-r*0.42,r*0.21,show)
+end
