@@ -1,0 +1,296 @@
+@01 やわらかフェード
+--track0:時間F,0,180,30,1
+--track1:開始倍率%,50,180,100,1
+--track2:浮上%,0,60,0,1
+--track3:緩急%,0,100,85,1
+--check0:上から,0
+-- 素材の冒頭だけに適用。時間Fが0なら素材全体を使う。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 2 or w < 1 or h < 1 then return end
+local frames = math.floor(obj.track0+0.5)
+if frames == 0 then frames = n end
+local last = math.max(1,math.min(n,frames)-1)
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+if k >= last then return end
+if k == 0 then obj.alpha = 0 return end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local t = k/last
+local e = ease(t)
+local dir = obj.check0 and -1 or 1
+-- 透明度は直線と滑らかな曲線を混ぜ、移動は少し早く落ち着かせる。
+local p = t+(e-t)*obj.track3/100
+local rest = (1-t)^3
+local z = 1+(obj.track1/100-1)*rest
+local y = dir*h*obj.track2/100*rest
+if obj.track1 == 100 and obj.track2 == 0 then
+    obj.alpha = obj.alpha*p
+else
+    obj.draw(0,y,0,z,p)
+end
+
+@02 残像スライド
+--track0:時間F,0,180,30,1
+--track1:移動量%,0,120,38,1
+--track2:残像%,0,100,55,1
+--track3:傾き,0,30,4,1
+--check0:右から,0
+-- 素材の冒頭だけに適用。時間Fが0なら素材全体を使う。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 2 or w < 1 or h < 1 then return end
+local frames = math.floor(obj.track0+0.5)
+if frames == 0 then frames = n end
+local last = math.max(1,math.min(n,frames)-1)
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+if k >= last then return end
+if k == 0 then obj.alpha = 0 return end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local t = k/last
+local e = ease(t)
+local dir = obj.check0 and -1 or 1
+-- 軌道を少しずつ遡った位置に薄い残像を置く。
+local dx = -dir*w*obj.track1/100
+local amount = obj.track2/100
+local tilt = -dir*obj.track3
+local function layer(f,p)
+    local r = (1-f)^3
+    obj.draw(dx*r,0,0,1,p,0,0,tilt*r)
+end
+if amount > 0 and (dx ~= 0 or tilt ~= 0) then
+    for i=6,1,-1 do
+        local f = math.max(0,t-i*0.032)
+        local p = amount*e*(1-e)*(7-i)/12
+        layer(f,p)
+    end
+end
+layer(t,e)
+
+@03 水鏡フェード
+--track0:時間F,0,180,30,1
+--track1:揺れ%,0,100,48,1
+--track2:波の数,1,14,5,1
+--track3:流速%,0,200,85,1
+--check0:逆流,0
+-- 素材の冒頭だけに適用。時間Fが0なら素材全体を使う。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 2 or w < 1 or h < 1 then return end
+local frames = math.floor(obj.track0+0.5)
+if frames == 0 then frames = n end
+local last = math.max(1,math.min(n,frames)-1)
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+if k >= last then return end
+if k == 0 then obj.alpha = 0 return end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local t = k/last
+local e = ease(t)
+local dir = obj.check0 and -1 or 1
+-- 横帯の上下で隣の帯と同じ位置を使い、画像の端まで連続させる。
+local a,b = w/2,h/2
+local amp = math.min(w,h)*0.14*obj.track1/100*(1-e)^2
+local phase = dir*t*obj.track3/100
+local function wave(f)
+    local z = 2*math.pi*(f*obj.track2-phase)
+    return amp*(0.68*math.sin(z)+0.32*math.sin(1.73*z+phase))
+end
+local rows = math.min(128,h)
+obj.setoption("antialias",0)
+local x = wave(0)
+for j=1,rows do
+    local l,r = math.floor((j-1)*h/rows),math.floor(j*h/rows)
+    local X = wave(r/h)
+    -- 左右の端を固定し、全画面の素材でも波の谷に隙間を作らない。
+    local m = w*0.24
+    local L,R = m-a+x,a-m+x
+    local U,V = m-a+X,a-m+X
+    local y,Y = l-b,r-b
+    obj.drawpoly(-a,y,0,L,y,0,U,Y,0,-a,Y,0,0,l,m,l,m,r,0,r,e)
+    obj.drawpoly(L,y,0,R,y,0,V,Y,0,U,Y,0,m,l,w-m,l,w-m,r,m,r,e)
+    obj.drawpoly(R,y,0,a,y,0,a,Y,0,V,Y,0,w-m,l,w,l,w,r,w-m,r,e)
+    x = X
+end
+
+@04 紙ひだフェード
+--track0:時間F,0,180,30,1
+--track1:枚数,2,36,10,1
+--track2:時間差%,0,85,54,1
+--track3:折り幅%,0,100,71,1
+--check0:右から,0
+-- 素材の冒頭だけに適用。時間Fが0なら素材全体を使う。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 2 or w < 1 or h < 1 then return end
+local frames = math.floor(obj.track0+0.5)
+if frames == 0 then frames = n end
+local last = math.max(1,math.min(n,frames)-1)
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+if k >= last then return end
+if k == 0 then obj.alpha = 0 return end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local t = k/last
+local e = ease(t)
+local dir = obj.check0 and -1 or 1
+-- 各紙片の上下端に異なる縮みを与え、根元から順に開く。
+local a,b = w/2,h/2
+local count = math.min(w,math.floor(obj.track1+0.5))
+local lag = obj.track2/100
+local curl = obj.track3/100
+local rows = math.min(h,14)
+local visible = false
+obj.setoption("antialias",0)
+for j=1,count do
+    local index = dir > 0 and j-1 or count-j
+    local delay = lag*index/math.max(1,count-1)
+    local f = ease((t-delay)/(1-lag))
+    if f > 0 then
+        local l,r = math.floor((j-1)*w/count),math.floor(j*w/count)
+        local function edge(y)
+            local v = y/h
+            local depth = curl*(1-f)*(0.87+0.11*math.sin(4*v+f*3+j*0.43))
+            local x = (r-l)*depth
+            if dir > 0 then return l-a,r-a-x end
+            return l-a+x,r-a
+        end
+        local L,R = edge(0)
+        for i=1,rows do
+            local y,Y = math.floor((i-1)*h/rows),math.floor(i*h/rows)
+            local m,M = edge(Y)
+            obj.drawpoly(L,y-b,0,R,y-b,0,M,Y-b,0,m,Y-b,0,
+                l,y,r,y,r,Y,l,Y,f)
+            L,R = m,M
+        end
+        visible = true
+    end
+end
+if not visible then obj.alpha = 0 end
+
+@05 金の光フェード
+--track0:時間F,0,180,30,1
+--track1:光の強さ%,0,100,70,1
+--track2:粒の数,0,120,46,1
+--track3:光の幅%,5,75,31,1
+--check0:右から,0
+--dialog:光彩/col,col1=0xFFAD46;きらめき/col,col2=0xFFF9D6;
+-- 素材の冒頭だけに適用。時間Fが0なら素材全体を使う。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 2 or w < 1 or h < 1 then return end
+local frames = math.floor(obj.track0+0.5)
+if frames == 0 then frames = n end
+local last = math.max(1,math.min(n,frames)-1)
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+if k >= last then return end
+if k == 0 then obj.alpha = 0 return end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local t = k/last
+local e = ease(t)
+local dir = obj.check0 and -1 or 1
+-- 光と粒は透明度が上がる途中だけ描く。光の強さ0で素材だけを表示。
+obj.draw(0,0,0,1,e)
+local power = obj.track1/100*4*e*(1-e)
+if power <= 0 then return end
+local u = math.min(w,h)
+local x = dir*w*(1.38*t-0.69)
+local y = h*(0.21-0.42*e)
+local r = w*obj.track3/100
+local function oval(X,Y,A,B,p)
+    if A <= 0 or B <= 0 or p <= 0 then return end
+    local W,H = obj.w,obj.h
+    obj.drawpoly(X-A,Y-B,0,X+A,Y-B,0,X+A,Y+B,0,X-A,Y+B,0,
+        0,0,W,0,W,H,0,H,p)
+end
+obj.load("figure","円",col1 or 0xFFAD46,128)
+for i=24,1,-1 do
+    local v = i/24
+    oval(x,y,r*v,h*0.92*v,power*0.072*(1.05-v))
+end
+obj.load("figure","円",col2 or 0xFFF9D6,96)
+for i=1,15 do
+    local v = i/15
+    oval(x,y,r*0.43*v,u*0.25*v,power*0.15*(1.1-v))
+    oval(x,y,r*1.63*v,u*0.024*v,power*0.12*(1.1-v))
+end
+local function noise(i)
+    return (math.sin(i*78.233+13.1)*43758.5453)%1
+end
+for j=1,math.floor(obj.track2+0.5) do
+    local f = noise(j)
+    local X = x-dir*r*(1.74*f-0.21)
+    local Y = y+h*(noise(j+53)-0.5)*(0.26+f)-u*t*0.17*f
+    local s = u*(0.0025+0.012*noise(j+11)^3)
+    local p = power*(1-f*f)*math.sin(j+t*9)^2
+    oval(X,Y,s*2.7,s*2.7,p*0.17)
+    oval(X,Y,s,s,p)
+    if j%4 == 0 then
+        oval(X,Y,s*0.24,s*3.6,p)
+        oval(X,Y,s*2.5,s*0.24,p)
+    end
+end
+
+@06 粒子モザイク
+--track0:時間F,0,180,30,1
+--track1:横分割,4,56,28,1
+--track2:時間差%,0,85,61,1
+--track3:浮上%,0,60,16,1
+--check0:上から,0
+-- 素材の冒頭だけに適用。時間Fが0なら素材全体を使う。
+local n = math.floor(obj.totalframe+0.5)
+local w,h = obj.w,obj.h
+if n < 2 or w < 1 or h < 1 then return end
+local frames = math.floor(obj.track0+0.5)
+if frames == 0 then frames = n end
+local last = math.max(1,math.min(n,frames)-1)
+local k = math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+if k >= last then return end
+if k == 0 then obj.alpha = 0 return end
+local function ease(x)
+    x = math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local t = k/last
+local e = ease(t)
+local dir = obj.check0 and -1 or 1
+-- 毎回同じ順序で点灯。端数を最後まで配分して元の位置に収める。
+local a,b = w/2,h/2
+local nx = math.min(w,math.floor(obj.track1+0.5))
+local ny = math.max(1,math.min(h,48,math.floor(nx*h/w+0.5)))
+local lag = obj.track2/100
+local rise = obj.track3/100*math.min(w,h)
+local visible = false
+obj.setoption("antialias",0)
+for j=0,ny-1 do
+    local y,Y = math.floor(h*j/ny),math.floor(h*(j+1)/ny)
+    local order = dir > 0 and ny-1-j or j
+    for i=0,nx-1 do
+        local seed = (math.sin(i*13.31+order*78.233)*43758.5453)%1
+        local delay = lag*(0.55*order/math.max(1,ny-1)+0.45*seed)
+        local f = ease((t-delay)/(1-lag))
+        if f > 0 then
+            local l,r = math.floor(w*i/nx),math.floor(w*(i+1)/nx)
+            local cx = (l+r)/2-a
+            local cy = (y+Y)/2-b+dir*rise*(1-f)^2*(0.4+0.6*seed)
+            local s = 0.16+0.84*f
+            local dx,dy = (r-l)*s/2,(Y-y)*s/2
+            obj.drawpoly(cx-dx,cy-dy,0,cx+dx,cy-dy,0,cx+dx,cy+dy,0,cx-dx,cy+dy,0,
+                l,y,r,y,r,Y,l,Y,f)
+            visible = true
+        end
+    end
+end
+if not visible then obj.alpha = 0 end
