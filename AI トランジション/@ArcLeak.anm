@@ -1,0 +1,170 @@
+@01 虹の斜光
+--track0:光量%,0,200,105,1
+--track1:幅%,20,200,100,1
+--track2:傾き,-65,65,27,1
+--track3:色ずれ%,0,100,54,1
+--check0:右から,0
+--dialog:色1/col,col1=0xFF5498;色2/col,col2=0xFFCF70;色3/col,col3=0x40DBFF;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 or obj.track0<=0 then return end
+local k=math.floor(obj.time*obj.framerate+0.5)
+if k<=0 or k>=n-1 then return end
+local q=k/(n-1)
+local dir=obj.check0 and -1 or 1
+local u,size=math.min(w,h),obj.track1/100
+local fade=math.min(1,math.min(q,1-q)*3.2)
+local gain=fade*fade*(3-2*fade)*obj.track0/100
+local c1,c2,c3=col1 or 0xFF5498,col2 or 0xFFCF70,col3 or 0x40DBFF
+-- 小さな光源をぼかしてから引き伸ばし、元映像をスクリーン合成で照らす。
+local function source(c,blur)
+    obj.load("figure","円",c,64)
+    obj.effect("ぼかし","範囲",blur or 46,"サイズ固定",0)
+end
+local function spot(x,y,rx,ry,a,p)
+    if p<=0 then return end
+    local s,c=math.sin(a),math.cos(a)
+    local X,Y=rx*c,rx*s
+    local U,V=-ry*s,ry*c
+    local W,H=obj.w,obj.h
+    obj.drawpoly(x-X-U,y-Y-V,0,x+X-U,y+Y-V,0,x+X+U,y+Y+V,0,x-X+U,y-Y+V,0,
+        0,0,W,0,W,H,0,H,1-math.exp(-gain*p))
+end
+obj.draw()
+obj.setoption("blend",4)
+-- 画面を横切る光の帯。分光は帯の法線方向へずらす。
+local angle=dir*math.rad(obj.track2)
+local dx,dy=math.cos(angle),math.sin(angle)
+local gap=obj.track3/100*u*0.32*size
+local x=dir*w*(q-0.5)*1.6
+local y=h*0.12*math.sin(q*6.283)
+for i,c in ipairs({c1,c2,c3}) do
+    source(c)
+    local d=(i-2)*gap*dir
+    local X,Y=x+d*dx,y+d*dy
+    spot(X,Y,u*0.43*size,h*1.68,angle,0.85)
+    spot(X,Y,u*0.12*size,h*1.35,angle,0.42)
+    spot(X-dir*w*0.38,Y-h*0.31,u*0.39*size,h*0.75,angle,0.46)
+end
+source(0xFFF8F2)
+spot(x,y-h*0.24,u*0.16*size,h*0.95,angle,0.72)
+spot(x,y-h*0.24,u*0.55*size,u*0.44*size,0,0.52)
+obj.setoption("blend",0)
+
+@02 星夜の玉ぼけ
+--track0:光量%,0,200,100,1
+--track1:粒径%,20,200,100,1
+--track2:光粒,0,100,38,1
+--track3:浮上%,0,100,54,1
+--check0:右から,0
+--dialog:色1/col,col1=0x28D8FF;色2/col,col2=0x896EFF;色3/col,col3=0xFF79BB;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 or obj.track0<=0 then return end
+local k=math.floor(obj.time*obj.framerate+0.5)
+if k<=0 or k>=n-1 then return end
+local q=k/(n-1)
+local dir=obj.check0 and -1 or 1
+local u,size=math.min(w,h),obj.track1/100
+local fade=math.min(1,math.min(q,1-q)*3.2)
+local gain=fade*fade*(3-2*fade)*obj.track0/100
+local c1,c2,c3=col1 or 0x28D8FF,col2 or 0x896EFF,col3 or 0xFF79BB
+-- 小さな光源をぼかしてから引き伸ばし、元映像をスクリーン合成で照らす。
+local function source(c,blur)
+    obj.load("figure","円",c,64)
+    obj.effect("ぼかし","範囲",blur or 46,"サイズ固定",0)
+end
+local function spot(x,y,rx,ry,a,p)
+    if p<=0 then return end
+    local s,c=math.sin(a),math.cos(a)
+    local X,Y=rx*c,rx*s
+    local U,V=-ry*s,ry*c
+    local W,H=obj.w,obj.h
+    obj.drawpoly(x-X-U,y-Y-V,0,x+X-U,y+Y-V,0,x+X+U,y+Y+V,0,x-X+U,y-Y+V,0,
+        0,0,W,0,W,H,0,H,1-math.exp(-gain*p))
+end
+obj.draw()
+obj.setoption("blend",4)
+-- 同じ粒の軌道をフレームごとに計算し、シーク時にも位置を保つ。
+local function noise(i)
+    return (math.sin(i*78.233+13.8)*43758.5453)%1
+end
+for j,c in ipairs({c1,c2,c3}) do
+    source(c)
+    local x=dir*w*((j-2)*0.48+0.23*math.sin(3*q+j))
+    local y=h*(j==2 and 0.47 or -0.38+0.17*math.sin(q*4))
+    spot(x,y,w*0.72,h*0.78,dir*0.38,0.88)
+    spot(x,y,w*0.34,h*0.61,dir*0.38,0.66)
+    for pass=1,2 do
+        if pass==2 then source(c,8) end
+        for i=j,math.floor(obj.track2),3 do
+            local z=noise(i)
+            local X=w*(noise(i+100)*1.24-0.62+dir*(q-0.5)*(0.12+0.3*z))
+            local Y=h*(noise(i+200)*1.34-0.67-(q-0.5)*obj.track3/100*(0.36+z))
+            local r=u*size*(0.011+0.098*z^3)
+            local p=0.54+0.24*math.sin(i+q*7)
+            if pass==1 then spot(X,Y,r*2.8,r*2.8,0,p*0.54)
+            else spot(X,Y,r,r,0,p*0.51) end
+        end
+    end
+end
+obj.setoption("blend",0)
+
+@03 夕陽のフレア
+--track0:光量%,0,200,100,1
+--track1:大きさ%,20,200,100,1
+--track2:高さ%,0,100,62,1
+--track3:光条%,0,150,85,1
+--check0:右から,0
+--dialog:色1/col,col1=0xFF742E;色2/col,col2=0xFFCE63;色3/col,col3=0xFFFFDA;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 or obj.track0<=0 then return end
+local k=math.floor(obj.time*obj.framerate+0.5)
+if k<=0 or k>=n-1 then return end
+local q=k/(n-1)
+local dir=obj.check0 and -1 or 1
+local u,size=math.min(w,h),obj.track1/100
+local fade=math.min(1,math.min(q,1-q)*3.2)
+local gain=fade*fade*(3-2*fade)*obj.track0/100
+local c1,c2,c3=col1 or 0xFF742E,col2 or 0xFFCE63,col3 or 0xFFFFDA
+-- 小さな光源をぼかしてから引き伸ばし、元映像をスクリーン合成で照らす。
+local function source(c,blur)
+    obj.load("figure","円",c,64)
+    obj.effect("ぼかし","範囲",blur or 46,"サイズ固定",0)
+end
+local function spot(x,y,rx,ry,a,p)
+    if p<=0 then return end
+    local s,c=math.sin(a),math.cos(a)
+    local X,Y=rx*c,rx*s
+    local U,V=-ry*s,ry*c
+    local W,H=obj.w,obj.h
+    obj.drawpoly(x-X-U,y-Y-V,0,x+X-U,y+Y-V,0,x+X+U,y+Y+V,0,x-X+U,y-Y+V,0,
+        0,0,W,0,W,H,0,H,1-math.exp(-gain*p))
+end
+obj.draw()
+obj.setoption("blend",4)
+local x=dir*w*1.25*(q-0.5)
+local y=h*(obj.track2/100-0.5+0.11*math.sin(q*3.14159))
+local beam=obj.track3/100
+source(c1)
+spot(x,y,w*0.94*size,h*1.4*size,0,1.15)
+spot(x-dir*0.26*w,y-h*0.24,u*0.36*size,h*1.15,dir*0.47,0.48)
+source(c2)
+spot(x,y,u*0.72*size,u*0.72*size,0,1.24)
+spot(x,y,w*1.24,u*0.105*size,0,beam*0.86)
+source(c3)
+spot(x,y,u*0.34*size,u*0.34*size,0,1.5)
+spot(x,y,w*1.15,u*0.013*size,0,beam*1.2)
+spot(x,y,u*0.12*size,u*0.12*size,0,1.6)
+for i=1,5 do
+    local f=i*0.39-1.5
+    spot(x*f,y+u*0.036*math.sin(i*4),w*(0.08+i*0.026),u*0.0045,0,beam*0.65)
+end
+source(c2,6)
+for i=1,5 do
+    local f=0.65-i*0.45
+    local r=u*size*(0.013+0.048*math.sin(i*7)^2)
+    spot(x*f,y*f,r,r,0,0.26)
+end
+obj.setoption("blend",0)
