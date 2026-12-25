@@ -1,0 +1,483 @@
+@01 燐火の開花
+--track0:中心X,0,100,50,1
+--track1:中心Y,0,100,53,1
+--track2:半径%,8,65,32,1
+--track3:揺れ速,1,18,6,1
+--check0:重ねる,0
+--dialog:外光/col,col1=0x1065FF;内光/col,col2=0x70D4FF;芯/col,col3=0xFAFFFF;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local over=obj.check0
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","四角形",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local sec=k/obj.framerate
+local pi=math.pi
+local sin,cos=math.sin,math.cos
+local e=over and ease(math.min(k,n-1-k)/math.min(7,m-1)) or ease(t*1.6)
+local function texture(name)
+    local file="素材\\"..name..".png"
+    local ok,hit=pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then ok,hit=pcall(obj.copybuffer,"obj","image:"..file) end
+    return ok and hit and obj.w>1 and obj.h>1
+end
+obj.draw()
+obj.setoption("blend",4)
+local atlas=texture("LumenArcFX")
+if not atlas then obj.load("figure","円",0xBCDEFF,64) end
+-- 0 光暈、1 星、2 炎、3 火花。中心と余白を素材に合わせる
+local function fx(id,x,y,r,s,ang,p)
+    if r<0.02 or s<0.02 or p<=0.001 then return end
+    local ca,sa=cos(ang),sin(ang)
+    local X,Y,U,V=r*ca,r*sa,-s*sa,s*ca
+    local l,v,d,g=0,0,64,64
+    if atlas then
+        local cx=id%2==0 and 0.25 or 0.75
+        local cy=id<2 and 0.24 or 0.747
+        l,v,d,g=(cx-0.24)*obj.w,(cy-0.238)*obj.h,(cx+0.24)*obj.w,(cy+0.238)*obj.h
+    else p=p*0.25 end
+    obj.drawpoly(x-X-U,y-Y-V,0,x+X-U,y+Y-V,0,x+X+U,y+Y+V,0,x-X+U,y-Y+V,0,
+        l,v,d,v,d,g,l,g,math.min(p,1))
+end
+local c1,c2,c3 = col1 or 0x1065FF,col2 or 0x70D4FF,col3 or 0xFAFFFF
+local x,y=w*(obj.track0/100-0.5),h*(obj.track1/100-0.5)
+local T=sec*obj.track3
+local open=over and 0.52-0.44*cos(T*0.45) or ease((q-0.13)/0.32)*(1-ease((q-0.57)/0.38))
+local R=u*obj.track2/100*(0.34+0.75*open)
+local turn=0.18*sin(T*0.53)+open*0.53
+-- 白い芯のまわりに開く炎。角度ごとに長さと開花時刻をずらす
+fx(0,x,y,R*1.45,R*1.15,0,e*0.68)
+for i=1,8 do
+    local v=i*pi/4+turn+0.08*sin(T+i)
+    local size=R*(0.47+0.21*rand(i)+0.085*sin(T*1.7+i))
+    local d=size*(0.57+0.48*open)
+    local X,Y=x+d*sin(v),y-d*cos(v)
+    fx(2,X,Y,size*0.57,size,v,e*open)
+    fx(0,X,Y,size*0.21,size*0.57,v,e*open)
+end
+fx(2,x+R*0.045*sin(T),y-R*0.47,R*0.62,R*(0.93+0.12*sin(T)),0.13*sin(T),e)
+fx(0,x,y,R*0.8,R*0.82,0,e)
+fx(1,x,y,R*1.83,R*0.89,0,e)
+for i=1,52 do
+    local f=(rand(i)+T*0.046)%1
+    local v=rand(i+37)*pi*2+f*0.63
+    local d=R*(0.25+f*1.56)
+    local r=u*(0.006+0.048*rand(i+15)^5)
+    fx(i%2,x+d*cos(v),y+d*sin(v)*0.77,r,r,v,e*sin(pi*f))
+end
+for j,c in ipairs({c1,c2}) do
+    square(c)
+    for i=1,11 do
+        local v=rand(i+127)*6.28+turn
+        local rho=R*(0.77+rand(i+20)*0.68)
+        for l=1,16 do
+            local z=v+0.035*l
+            line(x+rho*cos(z-0.035),y+rho*sin(z-0.035),x+rho*cos(z),y+rho*sin(z),
+                u*(j==1 and 0.004 or 0.0012),e*open*0.38*sin(pi*l/17))
+        end
+    end
+end
+obj.setoption("blend",0)
+if not over then fill(c3,ease((t-0.84)/0.16)) end
+
+@02 蒼炎の光柱
+--track0:中心X,0,100,50,1
+--track1:太さ%,4,25,12,1
+--track2:光片,8,96,58,1
+--track3:反復速,10,120,33,1
+--check0:重ねる,0
+--dialog:外光/col,col1=0x1065FF;内光/col,col2=0x70D4FF;芯/col,col3=0xFAFFFF;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local over=obj.check0
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","四角形",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local sec=k/obj.framerate
+local pi=math.pi
+local sin,cos=math.sin,math.cos
+local e=over and ease(math.min(k,n-1-k)/math.min(7,m-1)) or ease(t*1.6)
+local function texture(name)
+    local file="素材\\"..name..".png"
+    local ok,hit=pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then ok,hit=pcall(obj.copybuffer,"obj","image:"..file) end
+    return ok and hit and obj.w>1 and obj.h>1
+end
+obj.draw()
+obj.setoption("blend",4)
+local atlas=texture("LumenArcFX")
+if not atlas then obj.load("figure","円",0xBCDEFF,64) end
+-- 0 光暈、1 星、2 炎、3 火花。中心と余白を素材に合わせる
+local function fx(id,x,y,r,s,ang,p)
+    if r<0.02 or s<0.02 or p<=0.001 then return end
+    local ca,sa=cos(ang),sin(ang)
+    local X,Y,U,V=r*ca,r*sa,-s*sa,s*ca
+    local l,v,d,g=0,0,64,64
+    if atlas then
+        local cx=id%2==0 and 0.25 or 0.75
+        local cy=id<2 and 0.24 or 0.747
+        l,v,d,g=(cx-0.24)*obj.w,(cy-0.238)*obj.h,(cx+0.24)*obj.w,(cy+0.238)*obj.h
+    else p=p*0.25 end
+    obj.drawpoly(x-X-U,y-Y-V,0,x+X-U,y+Y-V,0,x+X+U,y+Y+V,0,x-X+U,y-Y+V,0,
+        l,v,d,v,d,g,l,g,math.min(p,1))
+end
+local c1,c2,c3 = col1 or 0x1065FF,col2 or 0x70D4FF,col3 or 0xFAFFFF
+local x=w*(obj.track0/100-0.5)
+local f=over and (sec*obj.track3/100)%1 or q
+local rise=ease((f-0.08)/0.78)
+local head=b+h*(0.12-1.35*rise)
+local R=u*obj.track1/100*(1-0.66*ease((rise-0.54)/0.41))
+local function path(v)
+    return x+u*(0.094*sin(4*v+rise*1.9)+0.021*sin(9*v+rise))
+end
+local X=path(head/h)
+local p=e*(over and ease(8*math.min(f,1-f)) or 1)
+for i=1,22 do
+    local z=i/22
+    local y=head+z*h*1.13
+    fx(0,path(y/h),y,R*2.5,R*3.3,0,p*(1-z)*0.17)
+end
+for i=1,obj.track2 do
+    local z=(rand(i)+rise*0.97)%1
+    local r=u*(0.008+0.064*rand(i+51)^3)
+    local y=head+z*h*1.38
+    local xx=path(y/h)+(rand(i+6)-0.5)*u*(0.23+z)
+    fx(i%3==0 and 1 or 0,xx,y,r,r*(i%3==0 and 1 or 3.8),0.21*cos(i+rise),p*sin(pi*z))
+end
+fx(0,X,head,R*2.8,R*3.1,0,0.73*p)
+for i=1,6 do
+    local v=i*pi/3+rise*3
+    fx(2,X+R*sin(v)*0.66,head-R*cos(v)*0.66,R*0.66,R,v,p)
+end
+for layer,c in ipairs({c1,c2,c3}) do
+    square(c)
+    for i=1,10 do
+        local function vertex(z)
+            local y=head+h*(z+0.36*rand(i)*(i==1 and 0 or 1))
+            return path(y/h)+R*(i==1 and 0 or (rand(i+33)-0.5)*(1.1+z)+0.23*sin(z*8+rise*13+i)),y
+        end
+        local xx,yy=vertex(0)
+        for j=1,48 do
+            local z=j/40
+            local U,V=vertex(z)
+            local r=R*(i==1 and 0.34 or 0.025+0.091*rand(i+91))*(1-z*0.74)
+            line(xx,yy,U,V,r*({2.7,1.45,0.79})[layer],
+                p*({0.24,0.61,0.98})[layer]*(i==1 and 1 or (0.56+0.43*cos(z*12+i+rise*17))))
+            xx,yy=U,V
+        end
+    end
+end
+obj.setoption("blend",0)
+if not over then fill(c3,ease((t-0.84)/0.16)) end
+
+@03 交差する星流
+--track0:本数,1,4,2,1
+--track1:振幅%,4,40,22,1
+--track2:星数,5,60,34,1
+--track3:速度,-12,12,5,1
+--check0:重ねる,0
+--dialog:外光/col,col1=0x1065FF;内光/col,col2=0x70D4FF;芯/col,col3=0xFAFFFF;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local over=obj.check0
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","四角形",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local sec=k/obj.framerate
+local pi=math.pi
+local sin,cos=math.sin,math.cos
+local e=over and ease(math.min(k,n-1-k)/math.min(7,m-1)) or ease(t*1.6)
+local function texture(name)
+    local file="素材\\"..name..".png"
+    local ok,hit=pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then ok,hit=pcall(obj.copybuffer,"obj","image:"..file) end
+    return ok and hit and obj.w>1 and obj.h>1
+end
+obj.draw()
+obj.setoption("blend",4)
+local atlas=texture("LumenArcFX")
+if not atlas then obj.load("figure","円",0xBCDEFF,64) end
+-- 0 光暈、1 星、2 炎、3 火花。中心と余白を素材に合わせる
+local function fx(id,x,y,r,s,ang,p)
+    if r<0.02 or s<0.02 or p<=0.001 then return end
+    local ca,sa=cos(ang),sin(ang)
+    local X,Y,U,V=r*ca,r*sa,-s*sa,s*ca
+    local l,v,d,g=0,0,64,64
+    if atlas then
+        local cx=id%2==0 and 0.25 or 0.75
+        local cy=id<2 and 0.24 or 0.747
+        l,v,d,g=(cx-0.24)*obj.w,(cy-0.238)*obj.h,(cx+0.24)*obj.w,(cy+0.238)*obj.h
+    else p=p*0.25 end
+    obj.drawpoly(x-X-U,y-Y-V,0,x+X-U,y+Y-V,0,x+X+U,y+Y+V,0,x-X+U,y-Y+V,0,
+        l,v,d,v,d,g,l,g,math.min(p,1))
+end
+local c1,c2,c3 = col1 or 0x1065FF,col2 or 0x70D4FF,col3 or 0xFAFFFF
+local T=sec*obj.track3*0.38
+local A=h*obj.track1/100
+local function path(f,i)
+    local v=f*(3.3+i*0.83)+T*(0.76+0.17*i)+i*1.73
+    local y=A*(sin(v)+0.29*cos(f*8+T*0.4+i)+0.48*(f-0.5)*sin(T+i))
+    return w*(f-0.5),y
+end
+for i=1,6 do
+    local r=u*(0.14+0.34*rand(i))
+    fx(3,w*(rand(i+9)-0.5)+u*0.08*sin(T+2*i),h*(rand(i+38)-0.5),r,r,i+T*0.13,e*0.88)
+end
+for i=1,obj.track0 do
+    local head=(0.17+0.29*i+T*0.22)%1.4-0.2
+    for j=0,44 do
+        local f=j/44
+        local x,y=path(f,i)
+        fx(0,x,y,u*0.135,u*0.135,0,e*(0.054+0.09*sin(5*f+i)^2))
+    end
+    for j=1,obj.track2 do
+        local f=(rand(j+i*55)+T*0.063)%1
+        local x,y=path(f,i)
+        local r=u*(0.006+0.066*rand(j+22)^4)
+        fx(1,x,y+u*(rand(j+20)-0.5)*0.34,r,r,0.17*sin(T+j),e*(0.48+0.46*sin(j+3*T)))
+    end
+    local x,y=path(head,i)
+    fx(0,x,y,u*0.14,u*0.14,0,e*0.74)
+    fx(1,x,y,u*0.25,u*0.19,T*0.12,e)
+end
+for layer,c in ipairs({c1,c2,c3}) do
+    square(c)
+    for i=1,obj.track0 do
+        for l=-1,1 do
+            local function at(f)
+                local x,y=path(f,i)
+                return x,y+l*u*(0.014+0.018*sin(f*11+T+i)+0.007*sin(f*21+l))
+            end
+            local X,Y=at(0)
+            for j=1,112 do
+                local f=j/112
+                local x,y=at(f)
+                local v=0.57+0.42*cos(f*14+i-T+l)
+                local width=u*(l==0 and 0.009 or 0.003)*(0.34+v)*({3.4,1.7,0.78})[layer]
+                line(X,Y,x,y,width,e*(l==0 and 1 or v*v)*({0.21,0.68,1})[layer])
+                X,Y=x,y
+            end
+        end
+    end
+end
+obj.setoption("blend",0)
+if not over then fill(c3,ease((t-0.84)/0.16)) end
+
+@04 光の花びら
+--track0:粒数,8,140,66,1
+--track1:大きさ%,20,200,112,1
+--track2:流速,-100,100,34,1
+--track3:傾き,-60,60,24,1
+--check0:重ねる,0
+--dialog:青縁/col,col1=0x0A9BFF;金縁/col,col2=0xFFC071;芯/col,col3=0xFAFFFF;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local over=obj.check0
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","四角形",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local sec=k/obj.framerate
+local pi=math.pi
+local sin,cos=math.sin,math.cos
+local e=over and ease(math.min(k,n-1-k)/math.min(7,m-1)) or ease(t*1.6)
+local function texture(name)
+    local file="素材\\"..name..".png"
+    local ok,hit=pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then ok,hit=pcall(obj.copybuffer,"obj","image:"..file) end
+    return ok and hit and obj.w>1 and obj.h>1
+end
+obj.draw()
+obj.setoption("blend",4)
+local atlas=texture("LumenArcFX")
+if not atlas then obj.load("figure","円",0xBCDEFF,64) end
+-- 0 光暈、1 星、2 炎、3 火花。中心と余白を素材に合わせる
+local function fx(id,x,y,r,s,ang,p)
+    if r<0.02 or s<0.02 or p<=0.001 then return end
+    local ca,sa=cos(ang),sin(ang)
+    local X,Y,U,V=r*ca,r*sa,-s*sa,s*ca
+    local l,v,d,g=0,0,64,64
+    if atlas then
+        local cx=id%2==0 and 0.25 or 0.75
+        local cy=id<2 and 0.24 or 0.747
+        l,v,d,g=(cx-0.24)*obj.w,(cy-0.238)*obj.h,(cx+0.24)*obj.w,(cy+0.238)*obj.h
+    else p=p*0.25 end
+    obj.drawpoly(x-X-U,y-Y-V,0,x+X-U,y+Y-V,0,x+X+U,y+Y+V,0,x-X+U,y-Y+V,0,
+        l,v,d,v,d,g,l,g,math.min(p,1))
+end
+local c1,c2,c3 = col1 or 0x0A9BFF,col2 or 0xFFC071,col3 or 0xFAFFFF
+local T=sec*obj.track2/100
+local function particle(i)
+    local z=rand(i+91)^5
+    local f=(rand(i)+T*(0.3+1.3*z))%1
+    local v=math.rad(obj.track3)+0.58*(rand(i+71)-0.5)+0.2*sin(f*4+i)
+    local x=w*(rand(i+254)-0.5)+sin(v)*(f-0.5)*h
+    local y=h*(0.5-f)*1.62
+    local p=e*ease(6*math.min(f,1-f))*(0.79+0.2*cos(sec*4+i))
+    local r=u*(0.002+0.036*z)*obj.track1/100
+    return x,y,r,r*(1.43+2.29*rand(i+38)),v,p
+end
+for i=1,obj.track0 do
+    local x,y,r,s,v,p=particle(i)
+    fx(0,x,y,r*6,s*3.4,v,p*0.54)
+    fx(0,x,y,r*2.9,s*2.7,v,p)
+    if i%6==0 then fx(1,x,y,r*5,r*5,v,p*0.8) end
+end
+for layer,c in ipairs({c1,c2,c3}) do
+    obj.load("figure","円",c,96)
+    for i=1,obj.track0 do
+        local x,y,r,s,v,p=particle(i)
+        local offset=({-1,1,0})[layer]*r*0.17
+        local ca,sa=cos(v),sin(v)
+        x,y=x+offset*ca,y+offset*sa
+        local X,Y,U,V=r*ca,r*sa,-s*sa,s*ca
+        obj.drawpoly(x-X-U,y-Y-V,0,x+X-U,y+Y-V,0,x+X+U,y+Y+V,0,x-X+U,y-Y+V,0,
+            0,0,96,0,96,96,0,96,p*(layer==3 and 0.72 or 0.41))
+    end
+end
+obj.setoption("blend",0)
+if not over then fill(c3,ease((t-0.84)/0.16)) end
+
+@05 作例用の夜景
+--track0:倍率%,100,180,100,1
+--track1:左右,-100,100,0,1
+--track2:上下,-100,100,0,1
+--track3:濃度%,0,100,100,1
+--check0:左右反転,0
+local w,h=obj.w,obj.h
+local function texture(name)
+    local file="素材\\"..name..".png"
+    local ok,hit=pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then ok,hit=pcall(obj.copybuffer,"obj","image:"..file) end
+    return ok and hit and obj.w>1 and obj.h>1
+end
+
+obj.draw()
+if texture("LumenArcNight") then
+    local W,H=obj.w,obj.h
+    local s=math.max(w/W,h/H)*obj.track0/100
+    local a,b=W*s/2,H*s/2
+    local x,y=(a-w/2)*obj.track1/100,(b-h/2)*obj.track2/100
+    local l,r=0,W
+    if obj.check0 then l,r=W,0 end
+    obj.drawpoly(x-a,y-b,0,x+a,y-b,0,x+a,y+b,0,x-a,y+b,0,l,0,r,0,r,H,l,H,obj.track3/100)
+end
