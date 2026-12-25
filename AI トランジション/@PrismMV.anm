@@ -71,6 +71,21 @@ for _,v in ipairs({-1,1}) do
         disc(v*X,l*Y,u*0.056,s)
     end
 end
+local function texture(name)
+    local file="素材\\"..name..".png"
+    local ok,hit=pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then
+        ok,hit=pcall(obj.copybuffer,"obj","image:"..file)
+    end
+    return ok and hit and obj.w>1 and obj.h>1
+end
+if texture("PrismStars") then
+    local scale=math.max(w/obj.w,h/obj.h)*(1.03+0.06*q)
+    local rx,ry=obj.w*scale/2,obj.h*scale/2
+    obj.setoption("blend",4)
+    box(-rx,-ry,rx,ry,0.87*s)
+    obj.setoption("blend",0)
+end
 square(c2)
 for i=1,148 do
     local x,y=w*(rand(i)-0.5),h*(rand(i+170)-0.5)
@@ -261,6 +276,14 @@ local function glow(x,y,r,p)
 end
 local e=ease(t)
 local c1,c2,c3 = col1 or 0xC7E8FF,col2 or 0xFFFFFF,col3 or 0x7BC5F5
+local function texture(name)
+    local file="素材\\"..name..".png"
+    local ok,hit=pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then
+        ok,hit=pcall(obj.copybuffer,"obj","image:"..file)
+    end
+    return ok and hit and obj.w>1 and obj.h>1
+end
 obj.draw()
 fill(c1,ease((t-0.26)/0.74))
 local p=ease(2.6*t)
@@ -312,7 +335,20 @@ for i=1,obj.track0+1 do
         L=u*0.97
         angle=angle*0.45
     end
-    feather(x,y,L*obj.track1/100,dir==1 and angle or math.pi-angle,p*(0.64+0.36*z)*ease((0.9-math.abs(x)/w)*5))
+    if i>obj.track0 and c2==0xFFFFFF and c3==0x7BC5F5 and texture("PrismFeather") then
+        local W,H=obj.w,obj.h
+        local rx=L*obj.track1/200
+        local ry=rx*H/W
+        local ca,sa=math.cos(angle),math.sin(angle)
+        local X,Y=rx*ca,rx*sa
+        local U,V=-ry*sa,ry*ca
+        local l,r=0,W
+        if dir<0 then l,r=W,0 end
+        obj.drawpoly(x-X-U,y-Y-V,0,x+X-U,y+Y-V,0,x+X+U,y+Y+V,0,x-X+U,y-Y+V,0,
+            l,0,r,0,r,H,l,H,p)
+    else
+        feather(x,y,L*obj.track1/100,dir==1 and angle or math.pi-angle,p*(0.64+0.36*z)*ease((0.9-math.abs(x)/w)*5))
+    end
 end
 
 @04 虹の放射
