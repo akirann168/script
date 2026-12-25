@@ -1,0 +1,176 @@
+@01 古書の炎
+--track0:火力%,0,160,95,1
+--track1:火元Y,0,120,79,1
+--track2:風,-100,100,42,1
+--track3:火の粉,0,240,126,1
+--check0:両端フェード,0
+--dialog:照り返し/col,col1=0xFF4807;火花/col,col2=0xFFCE54;煤/col,col3=0x110907;
+local w,h=obj.w,obj.h
+local u=math.min(w,h)
+if u<2 then return end
+local n=obj.totalframe
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local t=k/obj.framerate
+local function smooth(z)
+    z=math.max(0,math.min(z,1))
+    return z*z*(3-2*z)
+end
+local a=obj.track0/100
+if obj.check0 then a=a*smooth(math.min(k,n-1-k)/math.min(6,math.max(1,n/3))) end
+if a<=0 then return end
+local sin,cos,pi=math.sin,math.cos,math.pi
+local function rand(i)
+    return (sin(78.13*i+16.77)*43758.53)%1
+end
+local wind=obj.track2/100
+local function edge(x)
+    return h*(obj.track1/100-0.5-0.31*x/w)
+end
+local function dab(x,y,r,s,p)
+    if p<0.001 or r<0.01 or s<0.01 then return end
+    obj.drawpoly(x-r,y-s,0,x+r,y-s,0,x+r,y+s,0,x-r,y+s,0,
+        0,0,obj.w,0,obj.w,obj.h,0,obj.h,math.min(1,p))
+end
+local function soft(x,y,r,s,p)
+    for j=1,18 do
+        local z=j/18
+        dab(x,y,r*z,s*z,p*(1-z)^2*0.33)
+    end
+end
+local function texture(name)
+    local file="素材\\"..name..".png"
+    local ok,hit=pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then ok,hit=pcall(obj.copybuffer,"obj","image:"..file) end
+    return ok and hit and obj.w>1 and obj.h>1
+end
+
+
+obj.draw()
+-- 陰影と紙の端の照り返し
+obj.load("figure","四角形",col3 or 0x110907,16)
+dab(0,0,w/2+1,h/2+1,math.min(0.64,a*(0.5+0.045*sin(t*7))))
+obj.load("figure","円",col3 or 0x110907,96)
+for i=1,8 do
+    local f=(rand(i)+t*0.4)%1
+    local x=w*(rand(i+32)-0.5)+u*f*wind*0.7
+    soft(x,edge(x)-f*h*0.74,u*0.53,u*0.38,a*0.39*sin(pi*f))
+end
+obj.setoption("blend",4)
+obj.load("figure","円",col1 or 0xFF4807,96)
+for i=1,10 do
+    local x=w*(i/10-0.55)
+    local p=0.18+0.15*sin(i*7+t*8+sin(i+t*12))
+    soft(x,edge(x)-h*0.08,u*0.52,h*0.48,p*a)
+    soft(x,edge(x)+h*0.063,u*0.34,h*0.069,p*a)
+end
+-- 炎の上部ほど横風の影響を強める。高さ別の渦を下から上へ送る
+if texture("EmberBookFX") then
+    local W,H=obj.w/2,obj.h/2
+    local function flame(id,x,y,R,L,T,p,bias)
+        if p<0.005 then return end
+        local l=(id%2)*W+2
+        local v=(id>=2 and 2*H or H)-2
+        local function row(f)
+            local z=T-6.7*f
+            local shift=L*f*(wind*0.58+bias)+R*(0.08+0.28*f)*(sin(z)+0.48*sin(2.25*z+T*0.18))
+            local r=R*(1+0.13*sin(z*1.43)+0.07*sin(3*z))
+            return x+shift-r,x+shift+r,y-L*f,v-f*(H-4)
+        end
+        local A,B,Y,V=row(0)
+        for j=1,42 do
+            local f=j/42
+            local C,D,Z,Q=row(f)
+            local alpha=math.min(1,p*smooth(12*f)*smooth(11*(1.02-f)))
+            obj.drawpoly(A,Y,0,C,Z,0,D,Z,0,B,Y,0,l,V,l,Q,l+W-4,Q,l+W-4,V,alpha)
+            A,B,Y,V=C,D,Z,Q
+        end
+    end
+    for i=1,16 do
+        local j=math.floor((i-1)/2)
+        local speed=0.82+0.49*rand(j+80)
+        local phase=t*speed+rand(j+93)+i*0.5
+        local cycle=math.floor(phase)
+        local f=phase-cycle
+        local seed=47*cycle+i
+        local T=6.28*phase+rand(i)*5
+        local x=w*(-0.47+0.118*j)+u*(0.09*rand(seed)+wind*f*0.24)
+        local y=edge(x)+h*(0.14-0.32*f)
+        local L=h*(0.38+0.42*rand(seed+12))*(0.67+0.6*f)*(0.73+0.28*a)
+        local r=L*(0.26+0.29*rand(seed+82))
+        local p=a*(0.34+0.54*rand(seed+42))*sin(pi*f)^2
+        flame(math.floor(4*rand(seed+56)),x,y,r,L,T,p,0.36*rand(seed+32)-0.23)
+    end
+    -- 手前の長い炎が斜めに吹き抜ける
+    local f=(t*0.77+0.31)%1
+    flame(1,w*(-0.3+0.39*f),h*(0.58-f*0.35),w*0.46,h*0.91,t*8,a*0.83*sin(pi*f)^2,0.01)
+end
+-- ピントを外した手前の火の塊と、急に明るくなる吹き返し
+for layer,c in ipairs({0xF42C02,0xFF8709,0xFFE060}) do
+    obj.load("figure","円",c,64)
+    for i=1,11 do
+        local f=(t*(0.8+rand(i+81)*0.85)+rand(i+14))%1
+        local x=w*(rand(i+41)-0.54)+u*(wind*f*0.51+0.09*sin(f*6+i))
+        local y=edge(x)-u*(0.77*f-0.15)
+        local r=u*(0.04+0.108*rand(i+72))*({2.45,1.1,0.44})[layer]
+        local p=a*sin(pi*f)^3*(0.56+0.42*sin(i+f*10))
+        soft(x,y,r,r*0.91,p*({1,0.82,0.34})[layer])
+    end
+    local f=(t*0.79+0.54)%1
+    for j=1,16 do
+        local z=j/16
+        local x=w*(0.37*f-0.59+z*0.42)
+        local y=h*(0.38-f*0.57-0.18*sin(z*3.2))
+        local r=u*(0.06+0.04*z)*({2.4,1,0.47})[layer]
+        soft(x,y,r,r,a*0.35*sin(pi*f)^5*sin(pi*z)*({1,0.84,0.48})[layer])
+    end
+end
+-- 燃えさしの点列と奥行きの違う火の粉
+for layer,c in ipairs({col1 or 0xFF4807,col2 or 0xFFCE54}) do
+    obj.load("figure","円",c,64)
+    for i=1,obj.track3 do
+        local z=rand(i+900)^5
+        local f=(rand(i)+t*(0.34+0.63*rand(i+3)+z*0.49))%1
+        local x=w*(rand(i+63)-0.54)+u*f*(wind*0.64+0.105*sin(i+6*f))
+        local y=edge(x)-h*f*(0.26+rand(i+70)*0.92)
+        local r=u*(0.0012+0.003*rand(i+11)+0.017*z^4)
+        local p=a*sin(pi*f)*(0.67+0.32*sin(f*13+i))
+        if layer==1 then
+            for j=1,6 do dab(x,y,r*j*1.57,r*j*1.24,p*(7-j)*0.056) end
+        else
+            dab(x,y,r*1.27,r*(0.42+0.63*rand(i+19)),p*(1-0.56*z))
+        end
+    end
+    for i=1,136 do
+        local x=w*(rand(i+543)-0.5)
+        local y=edge(x)+h*(0.006*sin(x/u*83)+0.014*(rand(i)-0.5))
+        local p=a*(0.5+0.49*sin(x/u*31+t*9+i*0.13))^3
+        local r=u*(0.001+0.0027*rand(i+38))
+        if layer==1 then dab(x,y,r*6,r*4,p*0.34) else dab(x,y,r,r*0.78,p) end
+    end
+end
+obj.setoption("blend",0)
+
+@02 作例用の古書
+--track0:倍率%,100,180,100,1
+--track1:左右,-100,100,0,1
+--track2:上下,-100,100,0,1
+--track3:濃度%,0,100,100,1
+--check0:左右反転,0
+local w,h=obj.w,obj.h
+local function texture(name)
+    local file="素材\\"..name..".png"
+    local ok,hit=pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then ok,hit=pcall(obj.copybuffer,"obj","image:"..file) end
+    return ok and hit and obj.w>1 and obj.h>1
+end
+
+obj.draw()
+if texture("EmberBookCover") then
+    local W,H=obj.w,obj.h
+    local s=math.max(w/W,h/H)*obj.track0/100
+    local a,b=W*s/2,H*s/2
+    local x,y=(a-w/2)*obj.track1/100,(b-h/2)*obj.track2/100
+    local l,r=0,W
+    if obj.check0 then l,r=W,0 end
+    obj.drawpoly(x-a,y-b,0,x+a,y-b,0,x+a,y+b,0,x-a,y+b,0,l,0,r,0,r,H,l,H,obj.track3/100)
+end
