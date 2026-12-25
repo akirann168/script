@@ -1,0 +1,409 @@
+@01 ëìÇ¢ìîâŒ
+--track0:íÜêSX,0,100,50,1
+--track1:íÜêSY,0,100,58,1
+--track2:çÇÇ≥%,10,120,43,1
+--track3:óhÇÍë¨,1,30,12,1
+--check0:èdÇÀÇÈ,0
+--dialog:äOâä/col,col1=0x1659FF;ì‡âä/col,col2=0x33DEFF;êc/col,col3=0xF9FFFF;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local over=obj.check0
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","éläpå`",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local function disc(x,y,r,p)
+    box(x-r,y-r,x+r,y+r,p)
+end
+local e=over and ease(math.min(k,n-1-k)/math.min(6,m-1)) or ease(t*1.55)
+local time=k/obj.framerate
+local function halo(x,y,r,s,p)
+    local steps=r>u*0.18 and 56 or 24
+    for j=steps,1,-1 do
+        local v=(j/steps)^1.28
+        box(x-r*v,y-s*v,x+r*v,y+s*v,p*(1.05-v)^2*6.7/steps)
+    end
+end
+local function star(x,y,r,p)
+    for j=1,4 do
+        local d=r*j/4
+        box(x-d,y-r*0.026*(5-j),x+d,y+r*0.026*(5-j),p*0.24)
+        box(x-r*0.026*(5-j),y-d,x+r*0.026*(5-j),y+d,p*0.24)
+    end
+end
+obj.draw()
+local c1,c2,c3 = col1 or 0x1659FF,col2 or 0x33DEFF,col3 or 0xF9FFFF
+local x,y=w*obj.track0/100-a,h*obj.track1/100-b
+local T=time*obj.track3
+local L=u*obj.track2/100*(0.77+0.23*e+0.065*math.sin(T))
+-- ïùÇÃàŸÇ»ÇÈâäÇèdÇÀÅAè„Ç…êiÇﬁÇŸÇ«Ç‰ÇÁÇ¨Çã≠Ç≠Ç∑ÇÈ
+local function tongue(x,y,R,H,phase,drift,alpha)
+    local X,B,Y=x,R,y
+    for j=1,24 do
+        local f=j/24
+        local wave=phase-f*8
+        local xx=x+f*(drift+R*(0.79*math.sin(wave)+0.34*math.sin(1.76*wave+2)))
+        local width=R*(0.006+(1-f)^0.81*(1+0.27*math.sin(wave*1.38)))
+        local yy=y-H*f
+        obj.drawpoly(X-B,Y,0,xx-width,yy,0,xx+width,yy,0,X+B,Y,0,
+            1,1,15,1,15,15,1,15,alpha)
+        X,B,Y=xx,width,yy
+    end
+end
+obj.setoption("blend",4)
+obj.load("figure","â~",c1,128)
+halo(x,y-L*0.15,L*0.69,L*0.78,0.74*e)
+halo(x,y,L*1.28,L*0.08,0.38*e)
+for layer,c in ipairs({c1,c2,c3}) do
+    square(c)
+    local scale=1.31-0.31*layer
+    for i=-2,2 do
+        local phase=T+i*4.1
+        local r=L*(0.132-0.033*math.abs(i))*scale
+        local X=x+L*0.084*i*scale
+        local H=L*(0.91-0.235*math.abs(i)+0.083*math.cos(phase))*scale
+        tongue(X,y,r,H,phase,-i*L*0.035,e*0.87)
+    end
+    obj.load("figure","â~",c,96)
+    box(x-L*0.24*scale,y-L*0.15*scale,x+L*0.24*scale,y+L*0.15*scale,e)
+    halo(x,y,L*0.55*scale,L*0.29*scale,0.55*e)
+end
+for i=1,32 do
+    local z=(rand(i)+T*(0.022+0.024*rand(i+72)))%1
+    local X=x+L*((rand(i+19)-0.5)*(0.5+z)+0.06*math.sin(i+z*6))
+    local Y=y-L*z
+    local r=L*(0.002+0.012*rand(i+24))
+    disc(X,Y,r,math.sin(z*3.14159)*e)
+end
+square(c3)
+star(x,y,L*0.17,e)
+obj.setoption("blend",0)
+if not over then fill(c3,ease((t-0.69)/0.31)) end
+
+@02 âäÇÃñã
+--track0:âäÇÃêî,5,24,14,1
+--track1:çÇÇ≥%,10,140,75,1
+--track2:ïó,-100,100,18,1
+--track3:âŒÇÃï≤,0,160,76,1
+--check0:èdÇÀÇÈ,0
+--dialog:äOâä/col,col1=0xFF3616;ì‡âä/col,col2=0xFF990E;êc/col,col3=0xFFF6C4;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local over=obj.check0
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","éläpå`",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local function disc(x,y,r,p)
+    box(x-r,y-r,x+r,y+r,p)
+end
+local e=over and ease(math.min(k,n-1-k)/math.min(6,m-1)) or ease(t*1.55)
+local time=k/obj.framerate
+local function halo(x,y,r,s,p)
+    local steps=r>u*0.18 and 56 or 24
+    for j=steps,1,-1 do
+        local v=(j/steps)^1.28
+        box(x-r*v,y-s*v,x+r*v,y+s*v,p*(1.05-v)^2*6.7/steps)
+    end
+end
+local function star(x,y,r,p)
+    for j=1,4 do
+        local d=r*j/4
+        box(x-d,y-r*0.026*(5-j),x+d,y+r*0.026*(5-j),p*0.24)
+        box(x-r*0.026*(5-j),y-d,x+r*0.026*(5-j),y+d,p*0.24)
+    end
+end
+obj.draw()
+local c1,c2,c3 = col1 or 0xFF3616,col2 or 0xFF990E,col3 or 0xFFF6C4
+local N=obj.track0
+local wind=obj.track2*0.005
+local L=h*obj.track1/100*(over and 1 or 0.26+0.94*ease(t))
+local step=w/N
+-- ïùÇÃàŸÇ»ÇÈâäÇèdÇÀÅAè„Ç…êiÇﬁÇŸÇ«Ç‰ÇÁÇ¨Çã≠Ç≠Ç∑ÇÈ
+local function tongue(x,y,R,H,phase,drift,alpha)
+    local X,B,Y=x,R,y
+    for j=1,24 do
+        local f=j/24
+        local wave=phase-f*8
+        local xx=x+f*(drift+R*(0.79*math.sin(wave)+0.34*math.sin(1.76*wave+2)))
+        local width=R*(0.006+(1-f)^0.81*(1+0.27*math.sin(wave*1.38)))
+        local yy=y-H*f
+        obj.drawpoly(X-B,Y,0,xx-width,yy,0,xx+width,yy,0,X+B,Y,0,
+            1,1,15,1,15,15,1,15,alpha)
+        X,B,Y=xx,width,yy
+    end
+end
+obj.setoption("blend",4)
+obj.load("figure","â~",c1,128)
+halo(0,b,w,L*1.38,e*0.6)
+for layer,c in ipairs({c1,c2,c3}) do
+    obj.setoption("blend",layer==1 and 0 or 4)
+    square(c)
+    local scale=1.32-0.32*layer
+    for i=-1,N+1 do
+        local phase=rand(i+7)*6.28+time*(6+5*rand(i+17))
+        local H=L*(0.42+0.45*rand(i+64)+0.12*math.sin(phase))*scale
+        local R=step*(0.69+0.25*rand(i+33))*scale
+        tongue(-a+i*step,b+1,R,H,phase,wind*H,e*(layer==1 and 0.72 or 0.84))
+    end
+end
+obj.load("figure","â~",c2,64)
+for i=1,obj.track3 do
+    local z=(rand(i)+time*(0.3+0.56*rand(i+42)))%1
+    local X=w*(rand(i+105)-0.5)+h*(z*wind+0.037*math.sin(i+z*8))
+    local Y=b-z*h*1.13
+    local r=u*(0.001+rand(i+87)^3*0.006)
+    local p=e*math.sin(z*3.14159)
+    box(X-r,Y-r*2.4,X+r,Y+r*2.4,p)
+    disc(X,Y,r*3,0.16*p)
+end
+obj.setoption("blend",0)
+if not over then fill(c3,ease((t-0.69)/0.31)) end
+
+@03 êØÇÃóÜê˘
+--track0:íÜêSX,0,100,50,1
+--track1:íÜêSY,0,100,50,1
+--track2:ãOê’êî,1,9,4,1
+--track3:ê˘âÒë¨,-20,20,6,1
+--check0:èdÇÀÇÈ,0
+--dialog:åıùÚ/col,col1=0x2364FF;åıê¸/col,col2=0x77DFFF;êØ/col,col3=0xF8FFFF;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local over=obj.check0
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","éläpå`",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local function disc(x,y,r,p)
+    box(x-r,y-r,x+r,y+r,p)
+end
+local e=over and ease(math.min(k,n-1-k)/math.min(6,m-1)) or ease(t*1.55)
+local time=k/obj.framerate
+local function halo(x,y,r,s,p)
+    local steps=r>u*0.18 and 56 or 24
+    for j=steps,1,-1 do
+        local v=(j/steps)^1.28
+        box(x-r*v,y-s*v,x+r*v,y+s*v,p*(1.05-v)^2*6.7/steps)
+    end
+end
+local function star(x,y,r,p)
+    for j=1,4 do
+        local d=r*j/4
+        box(x-d,y-r*0.026*(5-j),x+d,y+r*0.026*(5-j),p*0.24)
+        box(x-r*0.026*(5-j),y-d,x+r*0.026*(5-j),y+d,p*0.24)
+    end
+end
+obj.draw()
+local c1,c2,c3 = col1 or 0x2364FF,col2 or 0x77DFFF,col3 or 0xF8FFFF
+local x,y=w*obj.track0/100-a,h*obj.track1/100-b
+local T=time*obj.track3
+local function path(f,i)
+    local r=u*(0.16+0.29*f)
+    local v=T+i*(0.03+0.34*math.sin(f*3.14))+f*6.4
+    local X,Y=r*math.cos(v),r*0.52*math.sin(v)+u*(0.46-f)*0.57
+    return x+X*0.88+Y*0.475,y-X*0.475+Y*0.88
+end
+obj.setoption("blend",4)
+for layer,c in ipairs({c1,c1,c2,c3}) do
+    square(c)
+    local width=({0.046,0.022,0.008,0.003})[layer]
+    for i=1,obj.track2 do
+        local X,Y=path(0,i)
+        for j=1,72 do
+            local f=j/72
+            local xx,yy=path(f,i)
+            local v=math.sin(f*3.14)
+            line(X,Y,xx,yy,u*width*(0.13+v),e*(0.24+v*0.75)*(layer<3 and 0.21 or 0.9))
+            X,Y=xx,yy
+        end
+    end
+end
+for i=1,42 do
+    local f=(rand(i)+time*0.28)%1
+    local X,Y=path(f,1+i%obj.track2)
+    star(X+u*0.16*(rand(i+91)-0.5),Y+u*0.16*(rand(i+51)-0.5),
+        u*(0.006+0.029*rand(i+10)),e*math.sin(f*3.14))
+end
+local X,Y=path(1,1)
+obj.load("figure","â~",c1,128)
+halo(X,Y,u*0.23,u*0.23,e)
+obj.load("figure","â~",c3,96)
+halo(X,Y,u*0.079,u*0.079,e)
+obj.setoption("blend",0)
+if not over then fill(c3,ease((t-0.69)/0.31)) end
+
+@04 åıÇÃÇµÇ∏Ç≠
+--track0:ó±êî,8,160,74,1
+--track1:ëÂÇ´Ç≥%,20,200,100,1
+--track2:ó¨ë¨,-100,100,42,1
+--track3:åXÇ´,-70,70,28,1
+--check0:èdÇÀÇÈ,0
+--dialog:Ç…Ç∂Ç›/col,col1=0x277FFF;âè/col,col2=0x8EEDFF;åı/col,col3=0xFFFDF4;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local over=obj.check0
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","éläpå`",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local function disc(x,y,r,p)
+    box(x-r,y-r,x+r,y+r,p)
+end
+local e=over and ease(math.min(k,n-1-k)/math.min(6,m-1)) or ease(t*1.55)
+local time=k/obj.framerate
+local function halo(x,y,r,s,p)
+    local steps=r>u*0.18 and 56 or 24
+    for j=steps,1,-1 do
+        local v=(j/steps)^1.28
+        box(x-r*v,y-s*v,x+r*v,y+s*v,p*(1.05-v)^2*6.7/steps)
+    end
+end
+local function star(x,y,r,p)
+    for j=1,4 do
+        local d=r*j/4
+        box(x-d,y-r*0.026*(5-j),x+d,y+r*0.026*(5-j),p*0.24)
+        box(x-r*0.026*(5-j),y-d,x+r*0.026*(5-j),y+d,p*0.24)
+    end
+end
+obj.draw()
+local c1,c2,c3 = col1 or 0x277FFF,col2 or 0x8EEDFF,col3 or 0xFFFDF4
+local angle=math.rad(obj.track3)
+local dx,dy=math.sin(angle),math.cos(angle)
+obj.setoption("blend",4)
+for layer,c in ipairs({c1,c2,c3}) do
+    obj.load("figure","â~",c,96)
+    if layer==1 then halo(-a*0.6,-b,w*0.74,h*1.2,0.47*e) end
+    for i=1,obj.track0 do
+        local z=rand(i+91)^4
+        local f=(rand(i)+time*obj.track2*0.01*(0.33+z))%1
+        local x=w*(rand(i+254)-0.5)+dx*(f-0.5)*h
+        local y=h*(0.5-f)*1.48
+        local p=e*ease(6*math.min(f,1-f))*(0.81+0.18*math.cos(time*4+i))
+        local R=u*(0.0026+0.032*z)*obj.track1/100
+        local r=R*({2.9,1.32,1})[layer]
+        local X,Y=r*dy,r*dx
+        local length=R*(1.2+2.4*rand(i+38))+r-R
+        local U,V=-length*dx,length*dy
+        obj.drawpoly(x-X-U,y-Y-V,0,x+X-U,y+Y-V,0,x+X+U,y+Y+V,0,x-X+U,y-Y+V,0,
+            0,0,96,0,96,96,0,96,p*({0.14,0.44,1})[layer])
+        if layer==1 and z>0.32 then halo(x,y,r*2,r*2,p*0.42) end
+    end
+end
+obj.setoption("blend",0)
+if not over then fill(c3,ease((t-0.69)/0.31)) end
