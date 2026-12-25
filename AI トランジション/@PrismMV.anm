@@ -1,0 +1,399 @@
+@01 ó¨êØÇÃäzâè
+--track0:ó¨êØêî,4,60,22,1
+--track1:ògïù%,5,40,20,1
+--track2:îˆÇÃí∑Ç≥,5,55,23,1
+--track3:èuÇ´%,0,100,78,1
+--check0:ãtï˚å¸,0
+--dialog:ñÈãÛ/col,col1=0x111342;êØ/col,col2=0xA8CFFF;äzâè/col,col3=0xFFF8E9;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local dir=obj.check0 and -1 or 1
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","éläpå`",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local function disc(x,y,r,p)
+    box(x-r,y-r,x+r,y+r,p)
+end
+local function glow(x,y,r,p)
+    local steps=r>u*0.18 and 56 or 16
+    for j=steps,1,-1 do
+        local z=j/steps
+        disc(x,y,r*z,p*(1.01-z)*12/steps)
+    end
+end
+local e=ease(t)
+local c1,c2,c3 = col1 or 0x111342,col2 or 0xA8CFFF,col3 or 0xFFF8E9
+local s=ease(t*2)
+local z=1-obj.track1/100*1.5*s
+obj.draw()
+fill(c1,0.25*e)
+local X,Y=a*z,b*z
+-- íÜâõÇÃëãÇàÕÇﬁìÒèdÇÃè¸ÇËòg
+local p=ease((t-0.68)/0.32)
+square(c1)
+box(-a-1,-b-1,a+1,-Y,s)
+box(-a-1,Y,a+1,b+1,s)
+box(-a-1,-Y,-X,Y,s)
+box(X,-Y,a+1,Y,s)
+obj.load("figure","â~",c1,96)
+for _,v in ipairs({-1,1}) do
+    for _,l in ipairs({-1,1}) do
+        disc(v*X,l*Y,u*0.056,s)
+    end
+end
+square(c2)
+for i=1,148 do
+    local x,y=w*(rand(i)-0.5),h*(rand(i+170)-0.5)
+    if math.abs(x)>X or math.abs(y)>Y or p>0 then
+        local r=u*(0.001+0.002*rand(i+91))
+        disc(x,y,r,s*(0.52+0.0045*obj.track3*math.sin(q*9+i))*
+            ((math.abs(x)>X or math.abs(y)>Y) and 1 or p))
+    end
+end
+for i=1,obj.track0 do
+    local x=w*((rand(i+800)-dir*q*0.93+0.5)%1.5-0.75)
+    local y=h*((rand(i+710)+q*1.32)%1.6-0.8)
+    local intensity=s*ease((0.75-math.abs(x)/w)*10)*ease((0.8-math.abs(y)/h)*10)
+    local r=u*(0.005+0.011*rand(i+550))
+    local L=u*obj.track2/100*(0.35+rand(i+330))
+    for j=1,9 do
+        line(x+dir*L*(j-1)/9,y-L*(j-1)/9,x+dir*L*j/9,y-L*j/9,r*0.15,intensity*(1-j/10))
+    end
+    for j=1,4 do
+        local v=r*j/4
+        box(x-v,y-r*0.12*j,x+v,y+r*0.12*j,0.08*intensity)
+    end
+    line(x-r,y,x+r,y,r*0.22,intensity)
+    line(x,y-r,x,y+r,r*0.22,intensity)
+end
+square(c3)
+for j=0,1 do
+    local d=u*0.013*j
+    local R=u*0.056
+    local A,B=X+d,Y+d
+    local thick=u*(0.005-0.003*j)
+    for _,v in ipairs({-1,1}) do
+        line(v*A,-B+R,v*A,B-R,thick,s)
+        line(-A+R,v*B,A-R,v*B,thick,s)
+        for _,l in ipairs({-1,1}) do
+            local x,y=v*(A-R),l*B
+            for k=1,14 do
+                local f=k*math.pi/28
+                local xx,yy=v*(A-R*math.cos(f)),l*(B-R*math.sin(f))
+                line(x,y,xx,yy,thick,s)
+                x,y=xx,yy
+            end
+        end
+    end
+end
+fill(c3,p)
+
+@02 éŒÇﬂÇÃêFéÜ
+--track0:åXÇ´,-50,50,28,1
+--track1:âèïù%,1,30,9,1
+--track2:éÜï–êî,0,80,35,1
+--track3:äÒÇË%,0,40,13,1
+--check0:âEÇ©ÇÁ,0
+--dialog:çg/col,col1=0xDE3974;â©ã‡/col,col2=0xFFD580;îñìç/col,col3=0xFFF3EC;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local dir=obj.check0 and -1 or 1
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","éläpå`",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local function disc(x,y,r,p)
+    box(x-r,y-r,x+r,y+r,p)
+end
+local function glow(x,y,r,p)
+    local steps=r>u*0.18 and 56 or 16
+    for j=steps,1,-1 do
+        local z=j/steps
+        disc(x,y,r*z,p*(1.01-z)*12/steps)
+    end
+end
+local e=ease(t)
+local c1,c2,c3 = col1 or 0xDE3974,col2 or 0xFFD580,col3 or 0xFFF3EC
+obj.draw(0,0,0,1+e*obj.track3/100,1)
+local slope=math.tan(math.rad(obj.track0))*dir
+local A=a+math.abs(slope)*b+4
+local x=dir*(2*q-1)*A*1.55
+local r=A*1.16*e
+local edge=u*obj.track1/100
+local function strip(l,r,y,H,p)
+    local v,d=y-H,y+H
+    if r-l<0.01 then return end
+    obj.drawpoly(l-v*slope,v,0,r-v*slope,v,0,r-d*slope,d,0,l-d*slope,d,0,
+        1,1,15,1,15,15,1,15,p)
+end
+if t==1 then fill(c1,1) end
+for i,c in ipairs({c3,c2,c1}) do
+    square(c)
+    local d=r+(3-i)*edge*e
+    strip(x-d,x+d,0,b+3,ease(4*t))
+end
+square(c3)
+for i=-1,1,2 do
+    local l=x+i*r*0.85
+    strip(l,l+u*0.005,0,b+3,e)
+end
+for j,c in ipairs({c2,c3}) do
+    square(c)
+    for i=j,obj.track2,2 do
+        local l=x+(rand(i)*2-1)*A*1.28
+        local y=h*((rand(i+82)-q*(0.4+rand(i+176)))%1.5-0.75)
+        local v=u*(0.003+rand(i+41)*0.021)
+        strip(l,l+v,y,v*(1+rand(i+230)*6),ease(3*t)*0.87)
+    end
+end
+
+@03 âHç™ÇÃïó
+--track0:ñáêî,2,42,18,1
+--track1:ëÂÇ´Ç≥%,30,180,100,1
+--track2:óhÇÍ%,0,100,64,1
+--track3:ê˘âÒäp,-90,90,-25,1
+--check0:âEÇ©ÇÁ,0
+--dialog:ãÛ/col,col1=0xC7E8FF;âHï\/col,col2=0xFFFFFF;âHó†/col,col3=0x7BC5F5;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local dir=obj.check0 and -1 or 1
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","éläpå`",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local function disc(x,y,r,p)
+    box(x-r,y-r,x+r,y+r,p)
+end
+local function glow(x,y,r,p)
+    local steps=r>u*0.18 and 56 or 16
+    for j=steps,1,-1 do
+        local z=j/steps
+        disc(x,y,r*z,p*(1.01-z)*12/steps)
+    end
+end
+local e=ease(t)
+local c1,c2,c3 = col1 or 0xC7E8FF,col2 or 0xFFFFFF,col3 or 0x7BC5F5
+obj.draw()
+fill(c1,ease((t-0.26)/0.74))
+local p=ease(2.6*t)
+local function feather(x,y,L,angle,alpha)
+    local c,s=math.cos(angle),math.sin(angle)
+    local function point(f,v)
+        local X,Y=L*(f-0.5),L*(v-0.09*math.sin(math.pi*f))
+        return x+X*c-Y*s,y+X*s+Y*c
+    end
+    obj.setoption("antialias",0)
+    for side=-1,1,2 do
+        square(side<0 and c2 or c3)
+        local function edge(f)
+            local r=0.12*math.sin(math.pi*(0.01+0.98*f))^0.83
+            local offset=side<0 and 0 or 0.067
+            for _,cut in ipairs({0.15,0.34,0.58,0.69,0.83}) do
+                local d=f-cut-offset
+                if d>=0 and d<0.033 then r=r*(0.45+16*d) end
+            end
+            return point(f,r*side)
+        end
+        for j=0,47 do
+            local f=j/48
+            local X,Y=point(f,0)
+            local xx,yy=point(f+1/48,0)
+            local x1,y1=edge(f+1/48)
+            local x2,y2=edge(f)
+            if side<0 then xx,yy,x2,y2=x2,y2,xx,yy end
+            obj.drawpoly(X,Y,0,xx,yy,0,x1,y1,0,x2,y2,0,1,1,15,1,15,15,1,15,alpha)
+        end
+    end
+    obj.setoption("antialias",1)
+    square(c2)
+    for j=-2,17 do
+        local X,Y=point(j/18,0)
+        local xx,yy=point((j+1)/18,0)
+        line(X,Y,xx,yy,L*0.009,alpha)
+    end
+end
+for i=1,obj.track0+1 do
+    local z=rand(i+204)
+    local x=w*dir*((rand(i+70)+q*(0.85+z))%1.8-0.9)
+    local y=h*(rand(i+180)-0.5+0.0015*obj.track2*math.sin(i+q*5))
+    local L=u*(0.072+0.3*z^3)
+    local angle=math.rad(obj.track3)+obj.track2*0.009*math.sin(i+q*6)
+    if i>obj.track0 then
+        x=dir*w*(q-0.5)*2.36
+        y=h*(0.52-q)*0.64
+        L=u*0.97
+        angle=angle*0.45
+    end
+    feather(x,y,L*obj.track1/100,dir==1 and angle or math.pi-angle,p*(0.64+0.36*z)*ease((0.9-math.abs(x)/w)*5))
+end
+
+@04 ì¯ÇÃï˙éÀ
+--track0:åıê¸êî,12,108,56,1
+--track1:íÜêSX%,0,100,50,1
+--track2:íÜêSY%,0,100,55,1
+--track3:äÒÇË%,0,60,20,1
+--check0:ãtâÒì],0
+--dialog:ê¬/col,col1=0x4BD9FF;ìç/col,col2=0xFF72CF;â©/col,col3=0xFFE578;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local dir=obj.check0 and -1 or 1
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","éläpå`",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local function disc(x,y,r,p)
+    box(x-r,y-r,x+r,y+r,p)
+end
+local function glow(x,y,r,p)
+    local steps=r>u*0.18 and 56 or 16
+    for j=steps,1,-1 do
+        local z=j/steps
+        disc(x,y,r*z,p*(1.01-z)*12/steps)
+    end
+end
+local e=ease(t)
+local c1,c2,c3 = col1 or 0x4BD9FF,col2 or 0xFF72CF,col3 or 0xFFE578
+local x,y=w*(obj.track1/100-0.5),h*(obj.track2/100-0.5)
+local z=e*obj.track3/100
+obj.draw(-x*z,-y*z,0,1+z,1)
+local p=ease(t*1.8)
+local D=math.sqrt(w*w+h*h)
+local colors={c1,0xB098FF,c2,c3,0x69EDCA}
+for j,c in ipairs(colors) do
+    square(c)
+    for i=j,obj.track0,5 do
+        local angle=(i+0.32*rand(i))*math.pi*2/obj.track0+dir*(q-0.5)*0.29
+        local dx,dy=math.cos(angle),math.sin(angle)
+        local f=(q*1.7+rand(i+129))%1
+        local l=u*(0.025+0.58*f^3)
+        local r=l+D*(0.35+rand(i+33)*0.97)
+        local s=u*(0.012+rand(i+64)^2*0.098)
+        local a=p*math.sin(f*math.pi)
+        for m=1,4 do
+            local v=s*m*0.36
+            obj.drawpoly(x+l*dx+dy*v*0.06,y+l*dy-dx*v*0.06,0,
+                x+r*dx+dy*v,y+r*dy-dx*v,0,x+r*dx-dy*v,y+r*dy+dx*v,0,
+                x+l*dx-dy*v*0.06,y+l*dy+dx*v*0.06,0,1,1,15,1,15,15,1,15,a*(0.46-m*0.089))
+        end
+    end
+end
+obj.load("figure","â~",0xFFFFFF,96)
+glow(x,y,u*(0.11+0.68*e),p*0.54)
+fill(0xFFFFFF,ease((t-0.6)/0.4))
