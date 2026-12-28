@@ -1,0 +1,324 @@
+@01 交差レーザー
+--track0:本数,4,36,18,1
+--track1:太さ%,20,200,90,1
+--track2:角度,-75,75,37,1
+--track3:速度,-100,100,52,1
+--check0:重ねる,0
+--dialog:主光/col,col1=0x3BFF99;副光/col,col2=0xFF725A;閃光/col,col3=0xF4FFFB;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local over=obj.check0
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","四角形",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local sec=k/obj.framerate
+local pi=math.pi
+local sin,cos=math.sin,math.cos
+local e=over and ease(math.min(k,n-1-k)/math.min(7,m-1)) or ease(t*1.6)
+obj.draw()
+fill(0x08091A,0.56*e)
+obj.setoption("blend",4)
+local T=sec*obj.track3/100
+local D=math.sqrt(w*w+h*h)
+for layer,c in ipairs({col1 or 0x3BFF99,col2 or 0xFF725A,col3 or 0xF4FFFB}) do
+    square(c)
+    for i=1,obj.track0 do
+        if layer==3 or (i%4==0 and layer==2) or (i%4~=0 and layer==1) then
+            local angle=math.rad(obj.track2)*(i%3==0 and 1 or -1)+0.42*sin(T*2+i)+rand(i)*0.53-0.25
+            local v=(rand(i+36)+T*(0.4+rand(i+7)))%1
+            local x,y=D*(v-0.5)*sin(angle),-D*(v-0.5)*cos(angle)
+            local X,Y=D*cos(angle),D*sin(angle)
+            local r=u*(0.00065+0.003*rand(i+8)^3)*obj.track1/100
+            local p=e*ease(8*math.min(v,1-v))
+            if layer==3 then
+                line(x-X,y-Y,x+X,y+Y,r*0.48,p*0.93)
+            else
+                for j=1,10 do
+                    line(x-X,y-Y,x+X,y+Y,r*j^1.53,p*0.18*(1-j/11)^2)
+                end
+                line(x-X,y-Y,x+X,y+Y,r,p)
+            end
+        end
+    end
+end
+obj.setoption("blend",0)
+if not over then fill(col3 or 0xF4FFFB,ease((t-0.83)/0.17)) end
+
+@02 集合モニター
+--track0:注目X,0,100,52,1
+--track1:注目Y,0,100,44,1
+--track2:倍率%,100,300,152,1
+--track3:散開%,0,150,85,1
+--check0:重ねる,0
+--dialog:筐体/col,col1=0x1A1921;縁/col,col2=0xEEECE6;信号/col,col3=0xFF4017;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local over=obj.check0
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","四角形",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local sec=k/obj.framerate
+local pi=math.pi
+local sin,cos=math.sin,math.cos
+local e=over and ease(math.min(k,n-1-k)/math.min(7,m-1)) or ease(t*1.6)
+local function texture(name)
+    local file="素材\\"..name..".png"
+    local ok,hit=pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then ok,hit=pcall(obj.copybuffer,"obj","image:"..file) end
+    return ok and hit and obj.w>1 and obj.h>1
+end
+obj.draw()
+obj.copybuffer("tmp","obj")
+local cx,cy=obj.track0/100,obj.track1/100
+local function panel(x,y,W,H,angle,zoom,dx,dy,p,pad)
+    local r,s=W/2+pad,H/2+pad
+    local X,Y=r*cos(angle),r*sin(angle)
+    local U,V=-s*sin(angle),s*cos(angle)
+    local l,v,d,g=0,0,obj.w,obj.h
+    if pad==0 then
+        local scale=math.min(w/W,h/H)/zoom
+        local rw,rh=W*scale/2,H*scale/2
+        local mx=math.max(rw,math.min(w-rw,(cx+dx)*w))
+        local my=math.max(rh,math.min(h-rh,(cy+dy)*h))
+        l,v,d,g=mx-rw,my-rh,mx+rw,my+rh
+    end
+    obj.drawpoly(x-X-U,y-Y-V,0,x+X-U,y+Y-V,0,x+X+U,y+Y+V,0,x-X+U,y-Y+V,0,
+        l,v,d,v,d,g,l,g,p)
+end
+local alpha=ease(t*3)
+fill(col2 or 0xEEECE6,alpha)
+if texture("ReelGridRig") then
+    local s=math.max(w/obj.w,h/obj.h)*(1+0.05*q)
+    box(-obj.w*s/2,-obj.h*s/2,obj.w*s/2,obj.h*s/2,alpha)
+end
+-- 座標、寸法、傾き、切り出し位置、倍率
+local screens={
+    {-0.226,-0.354,0.254,0.144,-0.073,-0.071,0.019,1.69},
+    {0.226,-0.375,0.244,0.128,0.085,0.083,-0.04,1.56},
+    {-0.31,-0.04,0.18,0.24,-0.17,-0.14,0.02,0.88},
+    {0.31,-0.02,0.18,0.26,0.16,0.12,0.06,1.1},
+    {-0.19,0.20,0.26,0.15,0.06,0.03,0.19,1.58},
+    {0.19,0.21,0.26,0.15,-0.06,0.07,0.02,1.33},
+    {-0.147,-0.073,0.218,0.31,0.01,-0.06,0,1.02},
+    {0.14,-0.196,0.304,0.17,0.04,0,0,0.68},
+    {0.155,0.006,0.324,0.181,-0.02,0.06,-0.03,1.38}
+}
+for i,v in ipairs(screens) do
+    local fly=(1-ease((t-0.036*i)*2.3))*obj.track3/100
+    local x=u*(v[1]*(1+1.9*fly)+0.01*sin(i+q*6))
+    local y=u*(v[2]+(v[2]>0 and 1 or -1)*fly*(0.46+0.41*rand(i)))
+    local W,H=u*v[3],u*v[4]
+    local angle=v[5]+fly*(rand(i+81)-0.5)*1.75
+    local p=alpha*ease(t*5-0.13*i)
+    if p>0 then
+        local function frame(c,pad)
+            square(c)
+            panel(x,y,W,H,angle,1,0,0,p,pad*u)
+        end
+        frame(col1 or 0x1A1921,0.013)
+        frame(col2 or 0xEEECE6,0.009)
+        frame(col1 or 0x1A1921,0.005)
+        obj.copybuffer("obj","tmp")
+        panel(x,y,W,H,angle,math.max(1,v[8]*obj.track2/100),v[6]+0.03*sin(i+q*4),v[7],p,0)
+        square(col3 or 0xFF4017)
+        local X,Y=x+W*0.43*cos(angle)-H*0.5*sin(angle),y+W*0.43*sin(angle)+H*0.5*cos(angle)
+        box(X-u*0.008,Y+u*0.004,X+u*0.008,Y+u*0.009,p)
+    end
+end
+if not over then fill(col2 or 0xEEECE6,ease((t-0.88)/0.12)) end
+
+@03 分割フォーカス
+--track0:注目X,0,100,44,1
+--track1:注目Y,0,100,45,1
+--track2:倍率%,100,450,217,1
+--track3:窓数,1,5,3,1
+--check0:重ねる,0
+--dialog:目盛/col,col1=0xD7FF29;影/col,col2=0x15141C;枠/col,col3=0xFFFDF4;
+local n=math.floor(obj.totalframe+0.5)
+local w,h=obj.w,obj.h
+if n<4 or w<2 or h<2 then return end
+local k=math.max(0,math.min(n-1,math.floor(obj.time*obj.framerate+0.5)))
+local m=math.floor(n/2)
+local t=k<m and k/(m-1) or (n-1-k)/(n-1-m)
+if t<=0 then return end
+local q=k/(n-1)
+local a,b,u=w/2,h/2,math.min(w,h)
+local over=obj.check0
+local function ease(x)
+    x=math.max(0,math.min(1,x))
+    return x*x*(3-2*x)
+end
+local function rand(i)
+    return (math.sin(72.849*i+13.73)*43215.24)%1
+end
+local function square(c)
+    obj.load("figure","四角形",c,16)
+end
+local function box(l,v,r,d,p)
+    if p<=0 or r-l<0.001 or d-v<0.001 then return end
+    local W,H=obj.w,obj.h
+    obj.drawpoly(l,v,0,r,v,0,r,d,0,l,d,0,0,0,W,0,W,H,0,H,p)
+end
+local function fill(c,p)
+    square(c)
+    box(-a-2,-b-2,a+2,b+2,p)
+end
+local function line(x,y,X,Y,s,p)
+    local dx,dy=X-x,Y-y
+    local d=math.sqrt(dx*dx+dy*dy)
+    if d<0.001 or s<0.001 or p<=0 then return end
+    local l,v=dy*s/(2*d),-dx*s/(2*d)
+    obj.drawpoly(x+l,y+v,0,X+l,Y+v,0,X-l,Y-v,0,x-l,y-v,0,1,1,15,1,15,15,1,15,p)
+end
+local sec=k/obj.framerate
+local pi=math.pi
+local sin,cos=math.sin,math.cos
+local e=over and ease(math.min(k,n-1-k)/math.min(7,m-1)) or ease(t*1.6)
+obj.draw()
+obj.copybuffer("tmp","obj")
+local cx,cy=obj.track0/100,obj.track1/100
+local function panel(x,y,W,H,angle,zoom,dx,dy,p,pad)
+    local r,s=W/2+pad,H/2+pad
+    local X,Y=r*cos(angle),r*sin(angle)
+    local U,V=-s*sin(angle),s*cos(angle)
+    local l,v,d,g=0,0,obj.w,obj.h
+    if pad==0 then
+        local scale=math.min(w/W,h/H)/zoom
+        local rw,rh=W*scale/2,H*scale/2
+        local mx=math.max(rw,math.min(w-rw,(cx+dx)*w))
+        local my=math.max(rh,math.min(h-rh,(cy+dy)*h))
+        l,v,d,g=mx-rw,my-rh,mx+rw,my+rh
+    end
+    obj.drawpoly(x-X-U,y-Y-V,0,x+X-U,y+Y-V,0,x+X+U,y+Y+V,0,x-X+U,y-Y+V,0,
+        l,v,d,v,d,g,l,g,p)
+end
+local nwin=math.floor(obj.track3+0.5)
+local W=math.min(w*0.178,w*0.85/nwin)
+local H=math.min(h*0.62,W*2.5)
+local T=sec*0.92
+fill(col2 or 0x15141C,0.25*e)
+for i=1,nwin do
+    local p=ease(t*3.1-(i-1)*0.36)
+    if p>0 then
+        local x=(i-(nwin+1)/2)*(W+u*0.013)
+        local y=(1-p)*h*(i%2==1 and 0.68 or -0.68)
+        square(col2 or 0x15141C)
+        panel(x+u*0.008,y+u*0.012,W,H,0,1,0,0,p*0.68,u*0.006)
+        square(col3 or 0xFFFDF4)
+        panel(x,y,W,H,0,1,0,0,p,u*0.003)
+        obj.copybuffer("obj","tmp")
+        local zoom=math.max(1,obj.track2/100*(1+0.12*sin(i+T*3)))
+        panel(x,y,W,H,0,zoom,0.017*sin(T+i),0.016*cos(2*T+i),p,0)
+        square(col1 or 0xD7FF29)
+        box(x-W/2,y-H/2,x-W/4,y-H/2+u*0.014,p)
+    end
+end
+-- ドット文字を上下逆方向に流す
+local glyph={{31,16,16,30,16,16,16},{14,17,17,17,17,17,14},{15,16,16,16,16,16,15},{17,17,17,17,17,17,14},{15,16,16,14,1,1,30}}
+local unit=u*0.013
+for layer,c in ipairs({col2 or 0x15141C,col1 or 0xD7FF29}) do
+    square(c)
+    for side=-1,1,2 do
+        for j=0,math.ceil(w/(unit*33))+1 do
+            local x=-a+unit*(33*(j-1+(T*side*0.62)%1)+0.36*(2-layer))
+            local y=side*(b-unit*5)-unit*3.5+unit*0.36*(2-layer)
+            for idx,rows in ipairs(glyph) do
+                for row,v in ipairs(rows) do
+                    for k=0,4 do
+                        if math.floor(v/2^(4-k))%2==1 then
+                            local l=x+unit*((idx-1)*6+k)
+                            local top=y+(row-1)*unit
+                            if l<a and l+unit>-a then box(l,top,l+unit,top+unit,e*0.9) end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+if not over then fill(col3 or 0xFFFDF4,ease((t-0.87)/0.13)) end
+
+@04 作例イラスト
+--track0:倍率%,100,180,100,1
+--track1:左右,-100,100,0,1
+--track2:上下,-100,100,0,1
+--track3:濃度%,0,100,100,1
+--check0:左右反転,0
+local w,h=obj.w,obj.h
+local function texture(name)
+    local file="素材\\"..name..".png"
+    local ok,hit=pcall(obj.copybuffer,"obj","image:AI トランジション\\"..file)
+    if not (ok and hit) then ok,hit=pcall(obj.copybuffer,"obj","image:"..file) end
+    return ok and hit and obj.w>1 and obj.h>1
+end
+
+obj.draw()
+if texture("ReelGridArt") then
+    local W,H=obj.w,obj.h
+    local s=math.max(w/W,h/H)*obj.track0/100
+    local a,b=W*s/2,H*s/2
+    local x,y=(a-w/2)*obj.track1/100,(b-h/2)*obj.track2/100
+    local l,r=0,W
+    if obj.check0 then l,r=W,0 end
+    obj.drawpoly(x-a,y-b,0,x+a,y-b,0,x+a,y+b,0,x-a,y+b,0,l,0,r,0,r,H,l,H,obj.track3/100)
+end
