@@ -1,0 +1,69 @@
+@01 炎マスク
+--track0:速度%,-300,300,100,1
+--track1:拡大%,100,160,100,1
+--track2:開始コマ,0,39,0,1
+--track3:炎表示%,0,100,0,1
+--check0:炎の中を残す,0
+local w,h=obj.w,obj.h
+if w<2 or h<2 then return end
+local f=math.floor(obj.time*15*obj.track0/100+obj.track2+0.0001)%40
+local file="素材\\AzurePyre"..math.floor(f/4)..".png"
+local key="cache:AzurePyreSource"
+if not obj.copybuffer(key,"obj") then return end
+local function texture()
+    return obj.copybuffer("obj","image:AI トランジション\\"..file) or obj.copybuffer("obj","image:"..file)
+end
+if not texture() then obj.copybuffer("obj",key) return end
+local a,b=w/2,h/2
+local l,t=f%2*800,math.floor(f%4/2)*450
+local z=100/obj.track1
+local x,y=l+400,t+225
+local L,R=x-399*z,x+399*z
+local T,B=y-224*z,y+224*z
+local function quad(p)
+    obj.drawpoly(-a,-b,0,a,-b,0,a,b,0,-a,b,0,L,T,R,T,R,B,L,B,p)
+end
+-- 反転時は不透明な面から炎を引き、補集合を作る
+if obj.check0 then
+    obj.setoption("drawtarget","tempbuffer",w,h)
+    obj.load("figure","四角形",0,16)
+    obj.drawpoly(-a,-b,0,a,-b,0,a,b,0,-a,b,0,1,1,15,1,15,15,1,15,1)
+    texture()
+    obj.setoption("blend","alpha_sub")
+    quad(1)
+    obj.setoption("blend",0)
+    obj.copybuffer("obj","tmp")
+end
+obj.copybuffer("tmp",key)
+obj.setoption("drawtarget","tempbuffer")
+obj.setoption("blend","alpha_sub")
+if obj.check0 then obj.draw() else quad(1) end
+obj.setoption("blend",0)
+if obj.track3>0 then
+    if not obj.check0 or texture() then quad(obj.track3/100) end
+end
+obj.setoption("drawtarget","framebuffer")
+obj.copybuffer("obj","tmp")
+
+@02 蒼炎フレーム
+--track0:速度%,-300,300,100,1
+--track1:拡大%,100,160,100,1
+--track2:開始コマ,0,39,0,1
+--track3:炎表示%,0,100,100,1
+--check0:炎のみ,0
+local w,h=obj.w,obj.h
+if w<2 or h<2 then return end
+local f=math.floor(obj.time*15*obj.track0/100+obj.track2+0.0001)%40
+local file="素材\\AzurePyre"..math.floor(f/4)..".png"
+local function texture()
+    return obj.copybuffer("obj","image:AI トランジション\\"..file) or obj.copybuffer("obj","image:"..file)
+end
+if not obj.check0 then obj.draw() end
+if not texture() then obj.alpha=0 return end
+local a,b=w/2,h/2
+local l,t=f%2*800,math.floor(f%4/2)*450
+local z=100/obj.track1
+local x,y=l+400,t+225
+local L,R=x-399*z,x+399*z
+local T,B=y-224*z,y+224*z
+obj.drawpoly(-a,-b,0,a,-b,0,a,b,0,-a,b,0,L,T,R,T,R,B,L,B,obj.track3/100)
